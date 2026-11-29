@@ -93,22 +93,7 @@
 
             <div class="form-group">
 
-                <label for="department">
-                    Department
-                </label>
-
-                <input
-                    type="text"
-                    id="department"
-                    name="department"
-                    value="{{ old('department', $faculty->department) }}"
-                >
-
-                @error('department')
-                    <span class="form-error">
-                        {{ $message }}
-                    </span>
-                @enderror
+                @include('admin.faculties.partials.department-select', ['selected' => old('department_id', $faculty->department_id), 'typed' => $faculty->department])
 
             </div>
 

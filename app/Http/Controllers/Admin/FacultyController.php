@@ -3,43 +3,53 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Department;
 use App\Models\Faculty;
 use App\Models\User;
 use App\Support\SelectedTerm;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 
 class FacultyController extends Controller
 {
-    public function index(Request $request)
+    /**
+     * Every faculty member, listed by college, group and unit, with those
+     * not in a unit yet last. The list is searched on the page.
+     */
+    public function index(Request $request): View
     {
-        $search = $request->input('search');
-
         $faculties = Faculty::withCount(['classSessions' => fn ($query) => $query->inTerm(SelectedTerm::get())])
-            ->when($search, function ($query) use ($search) {
-                $query->where(function ($q) use ($search) {
-                    $q->where('employee_id', 'like', "%{$search}%")
-                        ->orWhere('first_name', 'like', "%{$search}%")
-                        ->orWhere('middle_name', 'like', "%{$search}%")
-                        ->orWhere('last_name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%")
-                        ->orWhere('department', 'like', "%{$search}%");
-                });
-            })
             ->orderBy('last_name')
             ->orderBy('first_name')
-            ->paginate(10)
-            ->withQueryString();
+            ->get();
 
-        return view('admin.faculties.index', compact(
-            'faculties',
-            'search'
-        ));
+        $byUnit = $faculties->groupBy(fn (Faculty $faculty) => $faculty->department_id ?? 0);
+
+        $colleges = $this->departments()
+            ->groupBy('college_id')
+            ->map(fn (Collection $units) => [
+                'college' => $units->first()->college,
+                'units' => $units->map(fn (Department $department) => [
+                    'department' => $department,
+                    'faculties' => $byUnit->get($department->id, collect()),
+                ]),
+            ])
+            ->values();
+
+        return view('admin.faculties.index', [
+            'colleges' => $colleges,
+            'unassigned' => $byUnit->get(0, collect()),
+            'total' => $faculties->count(),
+            'search' => (string) $request->input('search'),
+        ]);
     }
 
-    public function create()
+    public function create(): View
     {
-        return view('admin.faculties.create');
+        return view('admin.faculties.create', ['departments' => $this->departments()]);
     }
 
     public function store(Request $request)
@@ -50,21 +60,22 @@ class FacultyController extends Controller
             'middle_name' => 'nullable|string|max:100',
             'last_name' => 'required|string|max:100',
             'email' => 'nullable|email|max:150|unique:faculties,email',
-            'department' => 'nullable|string|max:150',
+            'department_id' => 'nullable|integer|exists:departments,id',
         ]);
 
         $this->rejectTakenAccountDetails($validated, $this->accountToLink($validated['employee_id']));
 
-        Faculty::create($validated);
+        $faculty = Faculty::create($validated);
 
         return redirect()
-            ->route('faculties.index')
+            ->to(route('faculties.index').'#unit-'.($faculty->department_id ?? 'none'))
             ->with('success', 'Faculty member created successfully.');
     }
 
     public function show(Faculty $faculty)
     {
         $faculty->load([
+            'departmentUnit.college',
             'classSessions' => fn ($query) => $query->inTerm(SelectedTerm::get())->orderedByWeek(),
             'classSessions.room.floor.building.campus',
             'classSessions.subject',
@@ -76,7 +87,10 @@ class FacultyController extends Controller
 
     public function edit(Faculty $faculty)
     {
-        return view('admin.faculties.edit', compact('faculty'));
+        return view('admin.faculties.edit', [
+            'faculty' => $faculty,
+            'departments' => $this->departments(),
+        ]);
     }
 
     public function update(Request $request, Faculty $faculty)
@@ -97,7 +111,7 @@ class FacultyController extends Controller
                 'max:150',
                 'unique:faculties,email,'.$faculty->id,
             ],
-            'department' => 'nullable|string|max:150',
+            'department_id' => 'nullable|integer|exists:departments,id',
         ]);
 
         $this->rejectTakenAccountDetails($validated, $faculty->user_id ?? $this->accountToLink($validated['employee_id']));
@@ -105,7 +119,7 @@ class FacultyController extends Controller
         $faculty->update($validated);
 
         return redirect()
-            ->route('faculties.index')
+            ->to(route('faculties.index').'#unit-'.($faculty->department_id ?? 'none'))
             ->with('success', 'Faculty member updated successfully.'.($faculty->user_id ? ' Their login account was updated to match.' : ''));
     }
 
@@ -161,5 +175,15 @@ class FacultyController extends Controller
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
         }
+    }
+
+    /**
+     * The faculty units, with their colleges, in list order.
+     *
+     * @return EloquentCollection<int, Department>
+     */
+    private function departments(): EloquentCollection
+    {
+        return Department::with('college')->inListOrder()->get();
     }
 }
