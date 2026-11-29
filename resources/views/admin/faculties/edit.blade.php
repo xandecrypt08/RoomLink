@@ -49,6 +49,12 @@
 @endif
 
 
+@if($faculty->user)
+    <div class="alert alert-warning">
+        Linked to the login account {{ $faculty->user->email }}. Saving here also updates its name, employee number, email and department.
+    </div>
+@endif
+
 <div class="content-card form-card">
 
     <form
