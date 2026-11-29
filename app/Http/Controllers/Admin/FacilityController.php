@@ -6,19 +6,22 @@ use App\Http\Controllers\Controller;
 use App\Models\Facility;
 use Illuminate\Http\Request;
 
+/**
+ * Equipment rooms can have, such as a projector. Stored as facilities.
+ */
 class FacilityController extends Controller
 {
     public function store(Request $request)
     {
         $validated = $request->validate([
             'facility_name' => 'required|string|max:100|unique:facilities,facility_name',
-        ]);
+        ], [], ['facility_name' => 'equipment name']);
 
         Facility::create($validated);
 
         return redirect()
             ->route('classrooms.index')
-            ->with('success', 'Facility created successfully.');
+            ->with('success', 'Equipment added successfully.');
     }
 
     public function update(Request $request, Facility $facility)
@@ -30,13 +33,13 @@ class FacilityController extends Controller
                 'max:100',
                 'unique:facilities,facility_name,'.$facility->id,
             ],
-        ]);
+        ], [], ['facility_name' => 'equipment name']);
 
         $facility->update($validated);
 
         return redirect()
             ->route('classrooms.index')
-            ->with('success', 'Facility updated successfully.');
+            ->with('success', 'Equipment updated successfully.');
     }
 
     public function destroy(Facility $facility)
@@ -47,6 +50,6 @@ class FacilityController extends Controller
 
         return redirect()
             ->route('classrooms.index')
-            ->with('success', 'Facility deleted successfully.');
+            ->with('success', 'Equipment deleted successfully.');
     }
 }

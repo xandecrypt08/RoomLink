@@ -13,7 +13,7 @@
         <h1>{{ $room->room_name }}</h1>
 
         <p>
-            Classroom information, facilities, and scheduled sessions.
+            Classroom information, equipment, and scheduled sessions.
         </p>
 
     </div>
@@ -179,7 +179,7 @@
     </div>
 
 
-    {{-- FACILITIES --}}
+    {{-- EQUIPMENT --}}
 
     <div class="content-card detail-card">
 
@@ -188,10 +188,10 @@
             <div>
 
                 <span class="panel-eyebrow">
-                    CLASSROOM FACILITIES
+                    CLASSROOM EQUIPMENT
                 </span>
 
-                <h2>Facilities</h2>
+                <h2>Equipment</h2>
 
             </div>
 
@@ -236,10 +236,10 @@
 
             <div class="small-empty-state">
 
-                <strong>No facilities assigned</strong>
+                <strong>No equipment assigned</strong>
 
                 <span>
-                    Edit this room to assign facilities.
+                    Edit this room to add its equipment.
                 </span>
 
             </div>

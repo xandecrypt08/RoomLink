@@ -158,7 +158,7 @@ class ClassroomManagementTest extends TestCase
             ->put(route('rooms.update', $room), ['floor_id' => $floor->id, 'room_name' => 'CHS Room', 'capacity' => '', 'status' => 'available'])
             ->assertSessionHasNoErrors();
 
-        $this->actingAs($this->admin)->get(route('classrooms.index'))->assertOk()->assertSee('No capacity or facilities set');
+        $this->actingAs($this->admin)->get(route('classrooms.index'))->assertOk()->assertSee('No capacity or equipment set');
     }
 
     public function test_nothing_is_added_when_a_room_is_already_on_the_floor(): void
@@ -216,5 +216,24 @@ class ClassroomManagementTest extends TestCase
         $response = $this->actingAs($this->admin)->post(route('campuses.store'), ['campus_name' => 'North Campus']);
 
         $response->assertRedirect(route('classrooms.index').'#campus-'.Campus::sole()->id);
+    }
+
+    public function test_facilities_are_called_equipment(): void
+    {
+        Facility::create(['facility_name' => 'Projector']);
+
+        $this->actingAs($this->admin)
+            ->get(route('classrooms.index'))
+            ->assertSee('<h2>Equipment</h2>', false)
+            ->assertSee('+ Equipment')
+            ->assertDontSee('Facilit');
+
+        $this->actingAs($this->admin)
+            ->post(route('facilities.store'), ['facility_name' => 'Projector'])
+            ->assertSessionHasErrors(['facility_name' => 'The equipment name has already been taken.']);
+
+        $this->actingAs($this->admin)
+            ->post(route('facilities.store'), ['facility_name' => 'Smart TV'])
+            ->assertSessionHas('success', 'Equipment added successfully.');
     }
 }

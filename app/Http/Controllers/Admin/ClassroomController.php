@@ -11,7 +11,7 @@ use Illuminate\View\View;
 
 /**
  * Campuses: every campus with its buildings, floors
- * and rooms, plus the facilities. Adding, editing and deleting are handled by
+ * and rooms, plus the equipment rooms can have. Adding, editing and deleting are handled by
  * the controller of each record, which return here.
  */
 class ClassroomController extends Controller
