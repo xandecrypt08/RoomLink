@@ -104,6 +104,10 @@
                     {{ $faculty->department ?: '—' }}
                 </strong>
 
+                @if($faculty->departmentUnit)
+                    <span class="table-secondary">{{ $faculty->departmentUnit->college->college_name }}{{ $faculty->departmentUnit->department_group ? ' · '.$faculty->departmentUnit->department_group : '' }}</span>
+                @endif
+
             </div>
 
 

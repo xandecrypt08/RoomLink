@@ -3031,3 +3031,39 @@ summary:focus-visible {
         display: none;
     }
 }
+
+/* ---------------------------------------------------------
+   FACULTY BY COLLEGE AND UNIT
+   --------------------------------------------------------- */
+
+.faculty-college-heading th {
+    padding-top: 22px;
+    background: var(--surface, #fff);
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 700;
+    text-align: left;
+    border-bottom: 2px solid var(--brand);
+}
+
+.faculty-college-heading .program-tag {
+    margin-right: 6px;
+}
+
+.faculty-college-heading .table-secondary {
+    margin-left: 8px;
+    font-weight: 500;
+}
+
+.faculty-group-heading th {
+    color: var(--muted, #5b6474);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-align: left;
+    text-transform: uppercase;
+}
+
+.faculty-unit .subject-group-heading strong {
+    margin-left: 0;
+}

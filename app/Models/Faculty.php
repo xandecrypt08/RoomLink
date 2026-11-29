@@ -19,6 +19,7 @@ class Faculty extends Model
         'last_name',
         'email',
         'department',
+        'department_id',
     ];
 
     protected $appends = [
@@ -32,6 +33,16 @@ class Faculty extends Model
      */
     protected static function booted(): void
     {
+        // The department text follows the chosen unit, so searches and the
+        // login account show it.
+        static::saving(function (Faculty $faculty): void {
+            if ($faculty->isDirty('department_id')) {
+                $faculty->department = $faculty->department_id
+                    ? Department::whereKey($faculty->department_id)->value('department_name')
+                    : null;
+            }
+        });
+
         static::saving(function (Faculty $faculty): void {
             if ($faculty->user_id !== null) {
                 return;
@@ -45,6 +56,15 @@ class Faculty extends Model
         });
 
         static::saved(fn (Faculty $faculty) => $faculty->syncAccount());
+    }
+
+    /**
+     * The faculty unit this member belongs to. Named so it doesn't clash with
+     * the department text.
+     */
+    public function departmentUnit(): BelongsTo
+    {
+        return $this->belongsTo(Department::class, 'department_id');
     }
 
     /**
