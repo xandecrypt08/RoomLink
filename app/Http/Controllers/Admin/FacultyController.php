@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Faculty;
+use App\Models\User;
 use App\Support\SelectedTerm;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class FacultyController extends Controller
 {
@@ -50,6 +52,8 @@ class FacultyController extends Controller
             'email' => 'nullable|email|max:150|unique:faculties,email',
             'department' => 'nullable|string|max:150',
         ]);
+
+        $this->rejectTakenAccountDetails($validated, $this->accountToLink($validated['employee_id']));
 
         Faculty::create($validated);
 
@@ -96,11 +100,13 @@ class FacultyController extends Controller
             'department' => 'nullable|string|max:150',
         ]);
 
+        $this->rejectTakenAccountDetails($validated, $faculty->user_id ?? $this->accountToLink($validated['employee_id']));
+
         $faculty->update($validated);
 
         return redirect()
             ->route('faculties.index')
-            ->with('success', 'Faculty member updated successfully.');
+            ->with('success', 'Faculty member updated successfully.'.($faculty->user_id ? ' Their login account was updated to match.' : ''));
     }
 
     public function destroy(Faculty $faculty)
@@ -119,5 +125,41 @@ class FacultyController extends Controller
         return redirect()
             ->route('faculties.index')
             ->with('success', 'Faculty member deleted successfully.');
+    }
+
+    /**
+     * The faculty account this record will be linked to by its employee
+     * number, if any (see Faculty::booted()).
+     */
+    private function accountToLink(string $employeeId): ?int
+    {
+        return User::query()
+            ->where('role', 'faculty')
+            ->where('employee_student_id', $employeeId)
+            ->whereDoesntHave('faculty')
+            ->value('id');
+    }
+
+    /**
+     * The linked account takes this record's employee number and email, so
+     * another account must not be using them.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function rejectTakenAccountDetails(array $validated, ?int $accountId): void
+    {
+        $taken = fn (string $column, ?string $value) => filled($value)
+            && User::query()->where($column, $value)->when($accountId, fn ($query) => $query->whereKeyNot($accountId))->exists();
+
+        $errors = array_filter([
+            'employee_id' => $taken('employee_student_id', $validated['employee_id']) && $accountId !== null
+                ? 'Another login account already uses this employee number.' : null,
+            'email' => $accountId !== null && $taken('email', $validated['email'] ?? null)
+                ? 'Another login account already uses this email.' : null,
+        ]);
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
     }
 }

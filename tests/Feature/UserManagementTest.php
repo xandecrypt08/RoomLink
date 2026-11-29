@@ -136,8 +136,9 @@ class UserManagementTest extends TestCase
             'faculty_id' => $faculty->id,
         ]));
 
-        $user = User::where('email', 'maria.santos@lnu.edu.ph')->firstOrFail();
-        $this->assertTrue($faculty->fresh()->user->is($user));
+        // The account takes the faculty record's details, email included.
+        $user = $faculty->fresh()->user;
+        $this->assertSame([$faculty->email, $faculty->employee_id, 'faculty'], [$user->email, $user->employee_student_id, $user->role]);
     }
 
     public function test_faculty_record_already_linked_to_another_account_cannot_be_linked(): void

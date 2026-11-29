@@ -11,6 +11,7 @@
         <input
             type="text"
             id="employee_student_id"
+            data-from-faculty
             name="employee_student_id"
             value="{{ old('employee_student_id', $user->employee_student_id ?? '') }}"
             placeholder="Employee or student ID, e.g. FAC001 or 2024-0001"
@@ -77,6 +78,7 @@
         <input
             type="text"
             id="first_name"
+            data-from-faculty
             name="first_name"
             value="{{ old('first_name', $user->first_name ?? '') }}"
             required
@@ -100,6 +102,7 @@
         <input
             type="text"
             id="middle_name"
+            data-from-faculty
             name="middle_name"
             value="{{ old('middle_name', $user->middle_name ?? '') }}"
         >
@@ -126,6 +129,7 @@
         <input
             type="text"
             id="last_name"
+            data-from-faculty
             name="last_name"
             value="{{ old('last_name', $user->last_name ?? '') }}"
             required
@@ -149,6 +153,7 @@
         <input
             type="text"
             id="department"
+            data-from-faculty
             name="department"
             value="{{ old('department', $user->department ?? '') }}"
             placeholder="e.g. College of Computing"
@@ -174,6 +179,7 @@
     <input
         type="email"
         id="email"
+        data-from-faculty
         name="email"
         value="{{ old('email', $user->email ?? '') }}"
         placeholder="name@lnu.edu.ph"
@@ -208,6 +214,7 @@
 
             <option
                 value="{{ $faculty->id }}"
+                data-details="{{ json_encode($faculty->accountDetails()) }}"
                 {{ (string) old('faculty_id', $user->faculty->id ?? '') === (string) $faculty->id ? 'selected' : '' }}
             >
                 {{ $faculty->full_name }} ({{ $faculty->employee_id }})
@@ -218,7 +225,8 @@
     </select>
 
     <span class="form-help">
-        Linking gives the account the faculty member's schedules.
+        Linking gives the account the faculty member's schedules, and its name, employee number, email and department
+        then follow the Faculty page; change them there.
         Records already linked to another account are not listed.
     </span>
 
@@ -236,12 +244,28 @@
     (function () {
         var role = document.getElementById('role');
         var facultyOnly = document.querySelector('[data-faculty-only]');
+        var record = document.getElementById('faculty_id');
+        var fields = document.querySelectorAll('[data-from-faculty]');
 
+        // A linked faculty account shows the faculty record's details, which can't be changed here.
         function sync() {
             facultyOnly.hidden = role.value !== 'faculty';
+
+            var option = record.selectedOptions[0];
+            var details = role.value === 'faculty' && option && option.dataset.details ? JSON.parse(option.dataset.details) : null;
+
+            fields.forEach(function (field) {
+                field.readOnly = details !== null && field.name in details;
+                field.title = field.readOnly ? 'Kept on the Faculty page' : '';
+
+                if (field.readOnly) {
+                    field.value = details[field.name] || '';
+                }
+            });
         }
 
         role.addEventListener('change', sync);
+        record.addEventListener('change', sync);
         sync();
     })();
 </script>

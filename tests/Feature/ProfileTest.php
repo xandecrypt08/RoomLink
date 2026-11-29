@@ -92,7 +92,7 @@ class ProfileTest extends TestCase
     public function test_faculty_can_change_their_contact_details_but_not_their_name_or_employee_number(): void
     {
         $user = User::factory()->faculty()->create(['first_name' => 'Janine', 'last_name' => 'Memoracion', 'employee_student_id' => '250702']);
-        $faculty = Faculty::factory()->for($user)->create(['email' => $user->email]);
+        $faculty = Faculty::factory()->for($user)->create(['first_name' => 'Janine', 'last_name' => 'Memoracion', 'employee_id' => '250702', 'email' => $user->email, 'department' => null]);
 
         $this->actingAs($user)
             ->patch(route('profile.update'), [

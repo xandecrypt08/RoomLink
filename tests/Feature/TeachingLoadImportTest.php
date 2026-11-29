@@ -328,7 +328,9 @@ class TeachingLoadImportTest extends TestCase
 
     public function test_an_account_cannot_take_over_a_faculty_record_that_belongs_to_someone_else(): void
     {
-        $this->faculty->update(['employee_id' => 'FAC001']);
+        // Records and accounts now share their employee number, so this mismatch
+        // can only come from data saved before; set it up without the sync.
+        Faculty::query()->whereKey($this->faculty->id)->update(['employee_id' => 'FAC001']);
         $user = User::factory()->faculty()->create(['employee_student_id' => 'FAC001']);
 
         $this->actingAs($user)

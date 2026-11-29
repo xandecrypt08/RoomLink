@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Validator;
 use Illuminate\View\View;
 
@@ -63,10 +64,10 @@ class UserController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
+        $validated = $this->withFacultyDetails($request->validate([
             ...$this->accountRules(),
             'password' => ['required', 'confirmed', Password::min(8)],
-        ]);
+        ]));
 
         $user = DB::transaction(function () use ($validated): User {
             $user = User::create($validated);
@@ -100,7 +101,7 @@ class UserController extends Controller
             }
         });
 
-        $validated = $validator->validate();
+        $validated = $this->withFacultyDetails($validator->validate(), $user);
 
         DB::transaction(function () use ($user, $validated): void {
             $user->update($validated);
@@ -147,6 +148,34 @@ class UserController extends Controller
         return redirect()
             ->route('users.index', ['role' => $user->role])
             ->with('success', "Account for {$user->full_name} has been {$status}.");
+    }
+
+    /**
+     * A faculty account linked to a faculty record takes its name, employee
+     * number, email and department from that record, whatever was typed.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function withFacultyDetails(array $validated, ?User $user = null): array
+    {
+        $faculty = ($validated['role'] ?? null) === 'faculty' && ! empty($validated['faculty_id'])
+            ? Faculty::find($validated['faculty_id'])
+            : null;
+
+        if ($faculty === null) {
+            return $validated;
+        }
+
+        $details = $faculty->accountDetails();
+
+        foreach (['employee_student_id' => 'employee number', 'email' => 'email'] as $column => $label) {
+            if (isset($details[$column]) && User::query()->where($column, $details[$column])->when($user, fn ($query) => $query->whereKeyNot($user->id))->exists()) {
+                throw ValidationException::withMessages(['faculty_id' => "This faculty record's {$label} is already used by another login account."]);
+            }
+        }
+
+        return [...$validated, ...$details];
     }
 
     /**
@@ -222,6 +251,7 @@ class UserController extends Controller
 
         if ($user->role === 'faculty' && $facultyId !== null) {
             Faculty::query()->whereKey($facultyId)->update(['user_id' => $user->id]);
+            Faculty::find($facultyId)?->syncAccount();
         }
     }
 }

@@ -27,7 +27,8 @@ class Faculty extends Model
 
     /**
      * Link a new or edited faculty record to the faculty login account
-     * with the same employee ID, if it is not linked yet.
+     * with the same employee ID, if it is not linked yet. Once saved, the
+     * record's details are copied to its account.
      */
     protected static function booted(): void
     {
@@ -42,6 +43,56 @@ class Faculty extends Model
                 ->whereDoesntHave('faculty')
                 ->value('id');
         });
+
+        static::saved(fn (Faculty $faculty) => $faculty->syncAccount());
+    }
+
+    /**
+     * The account details that follow this record: the Faculty page is where
+     * a faculty member's name, employee number, email and department are kept.
+     *
+     * @return array{first_name: string, middle_name: string|null, last_name: string, employee_student_id: string, department: string|null, email?: string}
+     */
+    public function accountDetails(): array
+    {
+        $details = [
+            'first_name' => $this->first_name,
+            'middle_name' => $this->middle_name,
+            'last_name' => $this->last_name,
+            'employee_student_id' => $this->employee_id,
+            'department' => $this->department,
+        ];
+
+        // An account must have an email, so a record without one leaves it as it is.
+        if (filled($this->email)) {
+            $details['email'] = $this->email;
+        }
+
+        return $details;
+    }
+
+    /**
+     * Copy this record's details to its login account. A value another
+     * account already uses is left out rather than failing the save; the
+     * forms check for that before saving.
+     */
+    public function syncAccount(): void
+    {
+        $user = $this->user_id ? User::find($this->user_id) : null;
+
+        if ($user === null) {
+            return;
+        }
+
+        $details = $this->accountDetails();
+
+        foreach (['employee_student_id', 'email'] as $unique) {
+            if (isset($details[$unique]) && User::whereKeyNot($user->id)->where($unique, $details[$unique])->exists()) {
+                unset($details[$unique]);
+            }
+        }
+
+        $user->update($details);
     }
 
     public function user(): BelongsTo
