@@ -99,6 +99,29 @@ class ClassroomManagementTest extends TestCase
         $this->assertEquals([1, 2, 3], $building->floors()->orderBy('floor_number')->pluck('floor_number')->all());
     }
 
+    public function test_missing_floors_count_the_floors_a_building_already_has(): void
+    {
+        $numbered = fn (Building $building) => $building->fresh()->missingFloorNumbers();
+
+        $one = Building::factory()->create(['number_of_floors' => 1]);
+        Floor::factory()->for($one)->create(['floor_number' => 3]);
+        $this->assertSame([], $numbered($one));
+
+        $three = Building::factory()->create(['number_of_floors' => 3]);
+        Floor::factory()->for($three)->create(['floor_number' => 2]);
+        $this->assertSame([1, 3], $numbered($three));
+
+        $ground = Building::factory()->create(['number_of_floors' => 2]);
+        Floor::factory()->for($ground)->create(['floor_number' => 0]);
+        $this->assertSame([1], $numbered($ground));
+
+        $extra = Building::factory()->create(['number_of_floors' => 1]);
+        Floor::factory()->for($extra)->count(2)->sequence(['floor_number' => 1], ['floor_number' => 2])->create();
+        $this->assertSame([], $numbered($extra));
+
+        $this->actingAs($this->admin)->get(route('classrooms.index'))->assertOk()->assertSee('Add 2 missing floors');
+    }
+
     public function test_several_rooms_are_added_at_once_with_the_same_details(): void
     {
         $floor = Floor::factory()->create();
@@ -118,6 +141,24 @@ class ClassroomManagementTest extends TestCase
         $this->assertSame(['CISCO LAB', 'COMLAB 1A', 'COMLAB 2A'], Room::orderBy('room_name')->pluck('room_name')->all());
         $this->assertSame(3, $facility->rooms()->where('capacity', 40)->count());
         $this->assertCount(3, Room::pluck('qr_code')->unique());
+    }
+
+    public function test_a_room_can_be_added_without_a_capacity(): void
+    {
+        $floor = Floor::factory()->create();
+
+        $this->actingAs($this->admin)
+            ->post(route('rooms.store'), ['floor_id' => $floor->id, 'room_name' => 'CHS Room', 'capacity' => '', 'status' => 'available'])
+            ->assertSessionHasNoErrors();
+
+        $room = Room::sole();
+        $this->assertNull($room->capacity);
+
+        $this->actingAs($this->admin)
+            ->put(route('rooms.update', $room), ['floor_id' => $floor->id, 'room_name' => 'CHS Room', 'capacity' => '', 'status' => 'available'])
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($this->admin)->get(route('classrooms.index'))->assertOk()->assertSee('No capacity or facilities set');
     }
 
     public function test_nothing_is_added_when_a_room_is_already_on_the_floor(): void

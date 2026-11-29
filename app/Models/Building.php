@@ -33,17 +33,26 @@ class Building extends Model
     }
 
     /**
-     * Floor numbers from 1 to the building's number of floors that have not
-     * been added yet.
+     * Numbers for the floors still to be added: as many as the building's
+     * number of floors exceeds the floors it has, using the lowest numbers
+     * from 1 that are free. Floors already added count whatever their number,
+     * so a one-floor building whose floor is numbered 3 needs nothing.
      *
      * @return list<int>
      */
     public function missingFloorNumbers(): array
     {
-        return array_values(array_diff(
-            range(1, max(1, (int) $this->number_of_floors)),
-            $this->floors->pluck('floor_number')->map(fn ($number) => (int) $number)->all(),
-        ));
+        $taken = $this->floors->pluck('floor_number')->map(fn ($number) => (int) $number)->all();
+        $needed = max(0, (int) $this->number_of_floors - count($taken));
+        $numbers = [];
+
+        for ($number = 1; count($numbers) < $needed; $number++) {
+            if (! in_array($number, $taken, true)) {
+                $numbers[] = $number;
+            }
+        }
+
+        return $numbers;
     }
 
     /**
