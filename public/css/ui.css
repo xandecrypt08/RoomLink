@@ -1541,12 +1541,6 @@ body.qr-live-open {
     border-color: #789DB7;
 }
 
-.import-input[readonly] {
-    border-color: transparent;
-    background: transparent;
-    color: var(--ink-soft);
-}
-
 .import-code {
     width: 120px;
     font-family: ui-monospace, Consolas, monospace;
@@ -1808,14 +1802,6 @@ span.profile-photo-large {
 
 .profile-fields {
     gap: 18px 20px;
-}
-
-input.profile-locked,
-input.profile-locked:focus {
-    border-color: var(--line);
-    background: var(--surface-soft);
-    color: var(--muted);
-    cursor: not-allowed;
 }
 
 @media (max-width: 760px) {
@@ -2096,11 +2082,6 @@ input.profile-locked:focus {
 
 .session-sections .program-tags {
     margin-top: 14px;
-}
-
-.record-dialog input[readonly] {
-    background: var(--surface-soft);
-    color: var(--muted);
 }
 
 .record-dialog [data-dialog-submit] {
@@ -3066,4 +3047,25 @@ summary:focus-visible {
 
 .faculty-unit .subject-group-heading strong {
     margin-left: 0;
+}
+
+/* ---------------------------------------------------------
+   FIELDS THAT CAN'T BE CHANGED
+   Read-only and disabled boxes look dull, so it's clear they can't be typed in.
+   --------------------------------------------------------- */
+
+input:is([readonly], :disabled):not([type="checkbox"], [type="radio"], [type="hidden"], [type="submit"], [type="button"]),
+select:disabled,
+textarea:is([readonly], :disabled) {
+    border-color: #dfe3e6;
+    background-color: #eef0f2;
+    color: #5b6670;
+    box-shadow: none;
+    cursor: not-allowed;
+}
+
+input:is([readonly], :disabled):not([type="checkbox"], [type="radio"], [type="hidden"], [type="submit"], [type="button"]):focus,
+textarea:is([readonly], :disabled):focus {
+    border-color: #c9d0d5;
+    box-shadow: none;
 }
