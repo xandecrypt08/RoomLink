@@ -120,6 +120,24 @@ class ClassroomManagementTest extends TestCase
         $this->assertCount(3, Room::pluck('qr_code')->unique());
     }
 
+    public function test_a_room_can_be_added_without_a_capacity(): void
+    {
+        $floor = Floor::factory()->create();
+
+        $this->actingAs($this->admin)
+            ->post(route('rooms.store'), ['floor_id' => $floor->id, 'room_name' => 'CHS Room', 'capacity' => '', 'status' => 'available'])
+            ->assertSessionHasNoErrors();
+
+        $room = Room::sole();
+        $this->assertNull($room->capacity);
+
+        $this->actingAs($this->admin)
+            ->put(route('rooms.update', $room), ['floor_id' => $floor->id, 'room_name' => 'CHS Room', 'capacity' => '', 'status' => 'available'])
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($this->admin)->get(route('classrooms.index'))->assertOk()->assertSee('No capacity or facilities set');
+    }
+
     public function test_nothing_is_added_when_a_room_is_already_on_the_floor(): void
     {
         $floor = Floor::factory()->create();
