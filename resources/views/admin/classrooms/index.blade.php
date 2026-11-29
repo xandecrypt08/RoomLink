@@ -192,7 +192,9 @@
 
                                         @php
                                             $roomValues = [
-                                                ...$room->only(['floor_id', 'room_name', 'capacity', 'description']),
+                                                ...$room->only(['floor_id', 'room_name', 'description']),
+                                                // 0 was saved for "no capacity" before it could be left empty.
+                                                'capacity' => $room->capacity ?: null,
                                                 'status' => $room->status === 'maintenance' ? 'maintenance' : 'available',
                                                 'facilities' => $room->facilities->pluck('id')->all(),
                                             ];

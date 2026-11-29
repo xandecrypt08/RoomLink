@@ -87,6 +87,8 @@
         })();
     </script>
 
+    <script src="{{ \App\Support\Asset::url('js/keep-place.js') }}"></script>
+
     @stack('scripts')
 
 </body>

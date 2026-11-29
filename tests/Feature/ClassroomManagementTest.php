@@ -99,6 +99,29 @@ class ClassroomManagementTest extends TestCase
         $this->assertEquals([1, 2, 3], $building->floors()->orderBy('floor_number')->pluck('floor_number')->all());
     }
 
+    public function test_missing_floors_count_the_floors_a_building_already_has(): void
+    {
+        $numbered = fn (Building $building) => $building->fresh()->missingFloorNumbers();
+
+        $one = Building::factory()->create(['number_of_floors' => 1]);
+        Floor::factory()->for($one)->create(['floor_number' => 3]);
+        $this->assertSame([], $numbered($one));
+
+        $three = Building::factory()->create(['number_of_floors' => 3]);
+        Floor::factory()->for($three)->create(['floor_number' => 2]);
+        $this->assertSame([1, 3], $numbered($three));
+
+        $ground = Building::factory()->create(['number_of_floors' => 2]);
+        Floor::factory()->for($ground)->create(['floor_number' => 0]);
+        $this->assertSame([1], $numbered($ground));
+
+        $extra = Building::factory()->create(['number_of_floors' => 1]);
+        Floor::factory()->for($extra)->count(2)->sequence(['floor_number' => 1], ['floor_number' => 2])->create();
+        $this->assertSame([], $numbered($extra));
+
+        $this->actingAs($this->admin)->get(route('classrooms.index'))->assertOk()->assertSee('Add 2 missing floors');
+    }
+
     public function test_several_rooms_are_added_at_once_with_the_same_details(): void
     {
         $floor = Floor::factory()->create();
