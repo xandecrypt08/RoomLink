@@ -1,0 +1,218 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Program;
+use App\Models\User;
+use App\Support\StudentImport\StudentListParser;
+use App\Support\SubjectImport\DocumentText;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rules\Password;
+use Illuminate\View\View;
+use RuntimeException;
+
+/**
+ * Adds student accounts in bulk from a class or enrolment list: upload it,
+ * review the students found, then create their accounts. Each student's
+ * email is their student ID at the university's domain.
+ *
+ * Nothing is saved until the review is confirmed, and students who already
+ * have an account are left as they are.
+ */
+class StudentImportController extends Controller
+{
+    /**
+     * Lists are uploaded in a pop-up on the Students page of User Accounts.
+     */
+    public function create(Request $request): RedirectResponse
+    {
+        $request->session()->reflash();
+
+        return redirect()->route('users.index', ['role' => 'student', 'import' => 1]);
+    }
+
+    /**
+     * Read the uploaded list and show the students found for review.
+     */
+    public function preview(Request $request, DocumentText $documentText, StudentListParser $parser): View|RedirectResponse
+    {
+        $validated = $request->validate([
+            'document' => ['required', 'file', 'max:'.DocumentText::MAX_KILOBYTES, 'mimes:'.implode(',', DocumentText::EXTENSIONS)],
+            'department' => ['nullable', 'string', 'max:150'],
+        ], [
+            'document.mimes' => 'Upload a PDF, Excel (.xlsx or .csv), Word (.docx), text file, or a photo (JPG, PNG, WEBP).',
+            'document.max' => 'The file must be '.intdiv(DocumentText::MAX_KILOBYTES, 1024).' MB or smaller.',
+        ]);
+
+        // Scanned PDFs are read page by page with OCR, several seconds a page.
+        set_time_limit(60 + 30 * DocumentText::MAX_PAGES);
+
+        try {
+            $extracted = $documentText->extract($request->file('document'));
+        } catch (RuntimeException $exception) {
+            return back()->withInput()->withErrors(['document' => $exception->getMessage()]);
+        }
+
+        $found = $parser->parse($extracted->text, Program::pluck('program_code')->all());
+
+        if ($found === []) {
+            return back()->withInput()->withErrors([
+                'document' => 'No students were found in this file. Each student should be on their own row with their student ID and name, '
+                    .'for example "2401361  Diocton, Alexander M.".',
+            ]);
+        }
+
+        return $this->review(collect($found), [
+            'department' => $validated['department'] ?? null,
+            'fileName' => $request->file('document')->getClientOriginalName(),
+            'pages' => $extracted->pages,
+            'usedOcr' => $extracted->usedOcr,
+            'text' => $extracted->text,
+        ]);
+    }
+
+    /**
+     * Create accounts for the students kept on the review screen.
+     */
+    public function store(Request $request): View|RedirectResponse
+    {
+        $validator = validator($request->all(), [
+            'department' => ['nullable', 'string', 'max:150'],
+            'password' => ['required', 'confirmed', Password::min(8)],
+            'rows' => ['required', 'array'],
+            'rows.*.import' => ['nullable', 'boolean'],
+            'rows.*.student_id' => ['required_with:rows.*.import', 'nullable', 'string', 'max:50', 'regex:/^[A-Za-z0-9-]+$/'],
+            'rows.*.last_name' => ['required_with:rows.*.import', 'nullable', 'string', 'max:100'],
+            'rows.*.first_name' => ['required_with:rows.*.import', 'nullable', 'string', 'max:100'],
+            'rows.*.middle_name' => ['nullable', 'string', 'max:100'],
+        ], [
+            'password.required' => 'Set the password the students will first sign in with.',
+            'rows.*.student_id.required_with' => 'Every selected row needs a student ID.',
+            'rows.*.student_id.regex' => 'A student ID can only have letters, digits and dashes.',
+            'rows.*.last_name.required_with' => 'Every selected row needs a last name.',
+            'rows.*.first_name.required_with' => 'Every selected row needs a first name.',
+        ]);
+
+        // The review page only exists as the result of an upload, so show it
+        // again with the administrator's edits rather than redirecting back.
+        if ($validator->fails()) {
+            if (! is_array($request->input('rows'))) {
+                return redirect()->route('users.import.create')->with('error', 'Please upload the list again.');
+            }
+
+            return $this->review($this->submittedRows($request), [
+                'department' => $request->input('department'),
+            ])->withErrors($validator);
+        }
+
+        $validated = $validator->validated();
+        $selected = collect($validated['rows'])->filter(fn (array $row) => ! empty($row['import']));
+
+        if ($selected->isEmpty()) {
+            return redirect()
+                ->route('users.import.create')
+                ->with('error', 'No students were selected, so no accounts were created.');
+        }
+
+        [$created, $skipped] = DB::transaction(function () use ($selected, $validated): array {
+            $created = 0;
+            $skipped = 0;
+
+            foreach ($selected as $row) {
+                $studentId = trim($row['student_id']);
+                $email = User::studentEmail($studentId);
+
+                // Already has an account, or appears twice in the list.
+                if (User::where('employee_student_id', $studentId)->orWhere('email', $email)->exists()) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                User::create([
+                    'employee_student_id' => $studentId,
+                    'email' => $email,
+                    'first_name' => trim($row['first_name']),
+                    'middle_name' => filled($row['middle_name'] ?? null) ? trim($row['middle_name']) : null,
+                    'last_name' => trim($row['last_name']),
+                    'department' => $validated['department'] ?? null,
+                    'role' => 'student',
+                    'password' => $validated['password'],
+                ]);
+
+                $created++;
+            }
+
+            return [$created, $skipped];
+        });
+
+        return redirect()
+            ->route('users.index', ['role' => 'student'])
+            ->with('success', "Created {$created} student account".($created === 1 ? '' : 's')
+                .($skipped ? "; {$skipped} already had an account" : '').'.');
+    }
+
+    /**
+     * The review screen, with each student's email and whether they already
+     * have an account.
+     *
+     * @param  Collection<int, array<string, mixed>>  $found
+     * @param  array<string, mixed>  $details
+     */
+    private function review(Collection $found, array $details): View
+    {
+        $ids = $found->pluck('student_id')->map(fn ($id) => trim((string) $id))->filter();
+        $emails = $ids->map(fn (string $id) => User::studentEmail($id));
+
+        $accounts = User::query()
+            ->whereIn('employee_student_id', $ids)
+            ->orWhereIn('email', $emails)
+            ->get(['employee_student_id', 'email']);
+
+        $taken = $accounts->pluck('employee_student_id')->map(fn ($id) => mb_strtolower($id))
+            ->merge($accounts->pluck('email'))
+            ->flip();
+
+        $rows = $found->values()->map(function (array $row) use ($taken): array {
+            $studentId = trim((string) $row['student_id']);
+            $email = $studentId === '' ? '' : User::studentEmail($studentId);
+            $existing = $studentId !== '' && ($taken->has(mb_strtolower($studentId)) || $taken->has($email));
+
+            return [
+                ...$row,
+                'email' => $email,
+                'existing' => $existing,
+                'import' => ! $existing && ($row['import'] ?? true),
+            ];
+        });
+
+        return view('admin.users.import-preview', [
+            'rows' => $rows,
+            'department' => $details['department'] ?? null,
+            'fileName' => $details['fileName'] ?? 'your list',
+            'pages' => $details['pages'] ?? 1,
+            'usedOcr' => $details['usedOcr'] ?? false,
+            'text' => $details['text'] ?? '',
+        ]);
+    }
+
+    /**
+     * The rows sent from the review screen, keeping the administrator's edits.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function submittedRows(Request $request): Collection
+    {
+        return collect($request->input('rows'))->values()->map(fn ($row) => [
+            'student_id' => (string) ($row['student_id'] ?? ''),
+            'last_name' => (string) ($row['last_name'] ?? ''),
+            'first_name' => (string) ($row['first_name'] ?? ''),
+            'middle_name' => (string) ($row['middle_name'] ?? ''),
+            'import' => ! empty($row['import']),
+        ]);
+    }
+}

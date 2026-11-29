@@ -98,6 +98,17 @@
 
             <div class="detail-item">
 
+                <span>Contact Number</span>
+
+                <strong>
+                    {{ $faculty->contact_number ?: '—' }}
+                </strong>
+
+            </div>
+
+
+            <div class="detail-item">
+
                 <span>Department</span>
 
                 <strong>

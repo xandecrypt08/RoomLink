@@ -36,6 +36,7 @@
         <select
             id="role"
             name="role"
+            data-new-account="{{ isset($user) ? 'false' : 'true' }}"
             required
         >
 
@@ -180,6 +181,7 @@
         type="email"
         id="email"
         data-from-faculty
+        data-student-email="{{ \App\Models\User::STUDENT_EMAIL_DOMAIN }}"
         name="email"
         value="{{ old('email', $user->email ?? '') }}"
         placeholder="name@lnu.edu.ph"
@@ -246,8 +248,11 @@
         var facultyOnly = document.querySelector('[data-faculty-only]');
         var record = document.getElementById('faculty_id');
         var fields = document.querySelectorAll('[data-from-faculty]');
+        var studentId = document.getElementById('employee_student_id');
+        var email = document.getElementById('email');
 
         // A linked faculty account shows the faculty record's details, which can't be changed here.
+        // A student's email is their student ID at the university's domain.
         function sync() {
             facultyOnly.hidden = role.value !== 'faculty';
 
@@ -262,10 +267,32 @@
                     field.value = details[field.name] || '';
                 }
             });
+
+            if (role.value === 'student') {
+                email.readOnly = true;
+                email.title = 'A student\'s email is their student ID';
+                email.value = studentId.value.trim() ? studentId.value.trim().toLowerCase() + '@' + email.dataset.studentEmail : '';
+            }
         }
 
-        role.addEventListener('change', sync);
+        // Details typed for one role must not end up on another, so changing
+        // the role starts the form again: empty for a new account, or the
+        // account's saved details when editing.
+        function startAgain() {
+            var isNew = role.dataset.newAccount === 'true';
+
+            fields.forEach(function (field) {
+                field.value = isNew ? '' : field.defaultValue;
+            });
+
+            // Editing keeps the record the account was linked to, if any.
+            record.value = isNew ? '' : (Array.prototype.find.call(record.options, function (item) { return item.defaultSelected; }) || { value: '' }).value;
+            sync();
+        }
+
+        role.addEventListener('change', startAgain);
         record.addEventListener('change', sync);
+        studentId.addEventListener('input', sync);
         sync();
     })();
 </script>

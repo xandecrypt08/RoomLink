@@ -82,6 +82,11 @@
                                 @if($session->faculty->department)
                                     <div class="table-secondary">{{ $session->faculty->department }}</div>
                                 @endif
+                                @if($session->faculty->contact_number)
+                                    <a href="tel:{{ preg_replace('/[^0-9+]/', '', $session->faculty->contact_number) }}" class="locator-contact">
+                                        {{ $session->faculty->contact_number }}
+                                    </a>
+                                @endif
                             </td>
 
                             @if($session->classSession)

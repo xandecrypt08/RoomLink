@@ -17,6 +17,7 @@ use App\Http\Controllers\Admin\RoomController;
 use App\Http\Controllers\Admin\RoomIssueController;
 use App\Http\Controllers\Admin\RoomMaintenanceController;
 use App\Http\Controllers\Admin\SectionController;
+use App\Http\Controllers\Admin\StudentImportController;
 use App\Http\Controllers\Admin\SubjectController;
 use App\Http\Controllers\Admin\SubjectImportController;
 use App\Http\Controllers\Admin\UserController;
@@ -218,6 +219,16 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->group(function () {
 
     Route::patch('/users/{user}/active', [UserController::class, 'toggleActive'])
         ->name('users.active');
+
+    /* Import students from a class list. Declared before the resource so "import" isn't read as an account. */
+    Route::get('/users/import', [StudentImportController::class, 'create'])
+        ->name('users.import.create');
+
+    Route::post('/users/import/preview', [StudentImportController::class, 'preview'])
+        ->name('users.import.preview');
+
+    Route::post('/users/import', [StudentImportController::class, 'store'])
+        ->name('users.import.store');
 
     Route::resource('users', UserController::class)->except(['show', 'destroy']);
 
