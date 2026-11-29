@@ -46,7 +46,7 @@
 
 @if($facilities->isNotEmpty())
     <div class="form-group">
-        <label>Facilities</label>
+        <label>Equipment</label>
         <div class="facility-options">
             @foreach($facilities as $facility)
                 <label class="facility-option">

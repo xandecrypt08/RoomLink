@@ -11,7 +11,7 @@
     <div>
         <span class="page-eyebrow">CAMPUS MANAGEMENT</span>
         <h1 data-campus-title>Campuses</h1>
-        <p>The buildings, floors and rooms of each campus, and the facilities in them.</p>
+        <p>The buildings, floors and rooms of each campus, and the equipment in them.</p>
     </div>
 
     <div class="page-header-actions">
@@ -43,7 +43,7 @@
     <p class="table-secondary"><span data-campus-scope>All campuses</span> <a href="#all" data-show-all hidden>Show all campuses</a></p>
 
     <div class="table-search">
-        <input type="search" placeholder="Search rooms, buildings, facilities..." aria-label="Search rooms and buildings" data-classroom-search>
+        <input type="search" placeholder="Search rooms, buildings, equipment..." aria-label="Search rooms and buildings" data-classroom-search>
 
         <select aria-label="Room status" data-classroom-status>
             <option value="">All statuses</option>
@@ -186,7 +186,7 @@
                                             </div>
 
                                             <span class="table-secondary">
-                                                {{ collect([$room->capacity ? $room->capacity.' seats' : null])->concat($room->facilities->pluck('facility_name'))->filter()->implode(' · ') ?: 'No capacity or facilities set' }}
+                                                {{ collect([$room->capacity ? $room->capacity.' seats' : null])->concat($room->facilities->pluck('facility_name'))->filter()->implode(' · ') ?: 'No capacity or equipment set' }}
                                             </span>
                                         </div>
 
@@ -262,7 +262,7 @@
 <div class="content-card" data-no-results hidden>
     <div class="small-empty-state">
         <strong>Nothing matches your search</strong>
-        <span>Try another room, building, facility or campus.</span>
+        <span>Try another room, building, equipment or campus.</span>
     </div>
 </div>
 
@@ -271,11 +271,11 @@
 
     <div class="classroom-head">
         <div>
-            <h2>Facilities</h2>
-            <p>Equipment you can tick on any room. Click one to rename or delete it.</p>
+            <h2>Equipment</h2>
+            <p>What a room can have, such as a projector or air conditioning. Tick it on any room; click one here to rename or delete it.</p>
         </div>
 
-        <button type="button" class="btn btn-secondary" data-open="facility" data-title="Add Facility">+ Facility</button>
+        <button type="button" class="btn btn-secondary" data-open="facility" data-title="Add Equipment">+ Equipment</button>
     </div>
 
     <div class="program-tags">
@@ -284,13 +284,13 @@
                 type="button"
                 class="program-tag classroom-chip"
                 data-open="facility"
-                data-title="Edit Facility"
+                data-title="Edit Equipment"
                 data-record="{{ $facility->id }}"
                 data-values="{{ json_encode(['facility_name' => $facility->facility_name]) }}"
                 data-delete-url="{{ route('facilities.destroy', $facility) }}"
             >{{ $facility->facility_name }} · {{ $facility->rooms_count }} {{ Str::plural('room', $facility->rooms_count) }}</button>
         @empty
-            <span class="table-secondary">No facilities yet.</span>
+            <span class="table-secondary">No equipment yet.</span>
         @endforelse
     </div>
 
@@ -384,13 +384,13 @@
 
 <x-record-dialog kind="facility" :store-url="route('facilities.store')" :update-url="route('facilities.update', '__ID__')">
     <div class="form-group">
-        <label for="facility_name">Facility Name <span class="required">*</span></label>
+        <label for="facility_name">Equipment Name <span class="required">*</span></label>
         <input type="text" id="facility_name" name="facility_name" maxlength="100" placeholder="e.g. Projector" required>
     </div>
-    <button type="submit" form="delete-record" class="action-delete" data-dialog-delete hidden>Delete facility</button>
+    <button type="submit" form="delete-record" class="action-delete" data-dialog-delete hidden>Delete equipment</button>
 </x-record-dialog>
 
-<form method="POST" id="delete-record" onsubmit="return confirm('Delete this facility and remove it from every room?');">
+<form method="POST" id="delete-record" onsubmit="return confirm('Delete this equipment and remove it from every room?');">
     @csrf
     @method('DELETE')
 </form>

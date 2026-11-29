@@ -14,7 +14,7 @@ class RoomController extends Controller
 {
     /**
      * Add one or more rooms to a floor. Several names, one per line or
-     * separated by commas, share the same capacity, status and facilities.
+     * separated by commas, share the same capacity, status and equipment.
      */
     public function store(Request $request): RedirectResponse
     {

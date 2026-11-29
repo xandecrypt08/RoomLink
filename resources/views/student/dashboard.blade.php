@@ -77,7 +77,7 @@
         </div>
 
         <div class="table-search">
-            <input type="search" placeholder="Search room, building or facility..." aria-label="Search classrooms" data-room-search>
+            <input type="search" placeholder="Search room, building or equipment..." aria-label="Search classrooms" data-room-search>
 
             <select aria-label="Campus" data-room-campus>
                 <option value="">All campuses</option>
