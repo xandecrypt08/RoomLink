@@ -159,6 +159,10 @@
 
                 </label>
 
+                <button type="button" class="forgot-link" data-forgot-open aria-haspopup="dialog">
+                    Forgot password?
+                </button>
+
             </div>
 
 
@@ -179,6 +183,29 @@
             </button>
 
         </form>
+
+
+        {{-- Forgot password: passwords are reset in person --}}
+        <dialog class="forgot-dialog" data-forgot-dialog aria-labelledby="forgot-title">
+
+            <h2 id="forgot-title">Forgot your password?</h2>
+
+            <p>
+                Please visit the <strong>IT Support Office</strong> and bring your school ID.
+                Staff there will check that it's you and reset your password.
+            </p>
+
+            <ul>
+                <li>Your password will be reset to your <strong>last name</strong>, written exactly as on your account, with the same capitals and spaces (for example <strong>Dela Cruz</strong>).</li>
+                <li>Sign in with it, then set a new password in <strong>My Profile</strong>.</li>
+                <li>Never share your password. RoomLink staff will never ask for it.</li>
+            </ul>
+
+            <form method="dialog">
+                <button type="submit" class="login-button forgot-close">Got it</button>
+            </form>
+
+        </dialog>
 
 
         <p class="login-device-note">
@@ -239,6 +266,24 @@
 
         });
 
+    }
+
+
+    /* Forgot password pop-up. */
+    const forgotDialog = document.querySelector('[data-forgot-dialog]');
+    const forgotOpen = document.querySelector('[data-forgot-open]');
+
+    if (forgotDialog && forgotOpen && typeof forgotDialog.showModal === 'function') {
+        forgotOpen.addEventListener('click', function () {
+            forgotDialog.showModal();
+        });
+
+        // Clicking outside the box closes it.
+        forgotDialog.addEventListener('click', function (event) {
+            if (event.target === forgotDialog) {
+                forgotDialog.close();
+            }
+        });
     }
 
 </script>

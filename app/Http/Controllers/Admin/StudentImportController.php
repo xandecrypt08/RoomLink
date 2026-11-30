@@ -11,14 +11,14 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 use RuntimeException;
 
 /**
  * Adds student accounts in bulk from a class or enrolment list: upload it,
  * review the students found, then create their accounts. Each student's
- * email is their student ID at the university's domain.
+ * email is their student ID at the university's domain, and their first
+ * password is their last name.
  *
  * Nothing is saved until the review is confirmed, and students who already
  * have an account are left as they are.
@@ -82,7 +82,6 @@ class StudentImportController extends Controller
     {
         $validator = validator($request->all(), [
             'department' => ['nullable', 'string', 'max:150'],
-            'password' => ['required', 'confirmed', Password::min(8)],
             'rows' => ['required', 'array'],
             'rows.*.import' => ['nullable', 'boolean'],
             'rows.*.student_id' => ['required_with:rows.*.import', 'nullable', 'string', 'max:50', 'regex:/^[A-Za-z0-9-]+$/'],
@@ -90,7 +89,6 @@ class StudentImportController extends Controller
             'rows.*.first_name' => ['required_with:rows.*.import', 'nullable', 'string', 'max:100'],
             'rows.*.middle_name' => ['nullable', 'string', 'max:100'],
         ], [
-            'password.required' => 'Set the password the students will first sign in with.',
             'rows.*.student_id.required_with' => 'Every selected row needs a student ID.',
             'rows.*.student_id.regex' => 'A student ID can only have letters, digits and dashes.',
             'rows.*.last_name.required_with' => 'Every selected row needs a last name.',
@@ -141,7 +139,8 @@ class StudentImportController extends Controller
                     'last_name' => trim($row['last_name']),
                     'department' => $validated['department'] ?? null,
                     'role' => 'student',
-                    'password' => $validated['password'],
+                    // The first password is the last name; they change it in My Profile.
+                    'password' => trim($row['last_name']),
                 ]);
 
                 $created++;

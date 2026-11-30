@@ -78,7 +78,10 @@
     <div class="form-card-header">
         <div>
             <h2>Reset Password</h2>
-            <p>Set a new password for this account and share it with the user.</p>
+            <p>
+                For someone who forgot theirs. Leave the boxes empty to reset it to their last name,
+                <strong>{{ $user->last_name }}</strong>, or type a different one.
+            </p>
         </div>
     </div>
 
@@ -103,11 +106,11 @@
                     id="new_password"
                     name="password"
                     autocomplete="new-password"
-                    required
+                    placeholder="Their last name"
                 >
 
                 <span class="form-help">
-                    At least 8 characters.
+                    Optional. At least 8 characters.
                 </span>
 
                 @error('password')
@@ -130,7 +133,6 @@
                     id="new_password_confirmation"
                     name="password_confirmation"
                     autocomplete="new-password"
-                    required
                 >
 
             </div>

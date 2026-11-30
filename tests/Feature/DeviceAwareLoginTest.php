@@ -155,4 +155,13 @@ class DeviceAwareLoginTest extends TestCase
         $this->post(route('login.submit'), ['email' => $user->email, 'password' => 'wrong-password'])
             ->assertSessionHasErrors(['email' => 'The email or password is incorrect.']);
     }
+
+    public function test_the_login_page_explains_what_to_do_about_a_forgotten_password(): void
+    {
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('Forgot password?')
+            ->assertSee('data-forgot-dialog', false)
+            ->assertSeeInOrder(['IT Support Office', 'last name', 'My Profile']);
+    }
 }

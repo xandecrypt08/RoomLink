@@ -151,26 +151,10 @@
 
         <div class="import-footer">
 
-            <div class="form-row">
-
-                <div class="form-group">
-                    <label for="password">First sign-in password <span class="required">*</span></label>
-                    <input type="password" id="password" name="password" autocomplete="new-password" minlength="8" required>
-                    <span class="form-help">
-                        The same for every student in this list, at least 8 characters. They sign in with their
-                        student ID email and can change it in My Profile.
-                    </span>
-                    @error('password')
-                        <span class="form-error">{{ $message }}</span>
-                    @enderror
-                </div>
-
-                <div class="form-group">
-                    <label for="password_confirmation">Confirm Password <span class="required">*</span></label>
-                    <input type="password" id="password_confirmation" name="password_confirmation" autocomplete="new-password" minlength="8" required>
-                </div>
-
-            </div>
+            <p class="form-help">
+                Each student signs in with their student ID email, and their first password is their last name exactly as
+                shown above. They can change it in My Profile.
+            </p>
 
             @if($text !== '')
                 <details class="import-raw-text">
