@@ -60,8 +60,10 @@ class SendSessionReminders extends Command
                 continue;
             }
 
+            // Started or marked not held today. Only today counts: a class
+            // cancelled ahead for a later day is still reminded today.
             $alreadyStarted = $schedule->roomSessions()
-                ->where('started_at', '>=', $now->copy()->startOfDay())
+                ->whereDate('started_at', $now->toDateString())
                 ->exists();
 
             $alreadyReminded = $user->notifications()

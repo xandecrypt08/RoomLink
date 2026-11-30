@@ -283,12 +283,20 @@
             </span>
         </div>
 
-        {{-- Cancel the whole day, while at least one class hasn't been held or marked. --}}
-        @if($todaySchedules->contains(fn ($schedule) => $todaysSessionStatuses->get($schedule->id, collect())->every(fn ($status) => $status === 'active')))
-            <a href="{{ route('faculty.cancel-today.create') }}" class="btn btn-delete">
-                Cancel Today's Classes
-            </a>
-        @endif
+        <div class="page-header-actions">
+            @if($facultyRecord)
+                <a href="{{ route('faculty.cancel-ahead.index') }}" class="btn btn-secondary">
+                    Cancel Classes Ahead
+                </a>
+            @endif
+
+            {{-- Cancel the whole day, while at least one class hasn't been held or marked. --}}
+            @if($todaySchedules->contains(fn ($schedule) => $todaysSessionStatuses->get($schedule->id, collect())->every(fn ($status) => $status === 'active')))
+                <a href="{{ route('faculty.cancel-today.create') }}" class="btn btn-delete">
+                    Cancel Today's Classes
+                </a>
+            @endif
+        </div>
     </div>
 
     @if($todaySchedules->isEmpty())

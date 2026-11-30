@@ -21,6 +21,10 @@
     <div class="page-header-actions">
         <x-term-picker />
 
+        <a href="{{ route('faculty.cancel-ahead.index') }}" class="btn btn-secondary">
+            Cancel Classes Ahead
+        </a>
+
         <a href="{{ route('faculty.schedule.import.create') }}" class="btn btn-primary">
             Upload My Teaching Load
         </a>
