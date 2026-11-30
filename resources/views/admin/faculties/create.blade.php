@@ -28,6 +28,11 @@
 </div>
 
 
+<div class="alert alert-info">
+    A login account is made for them with the same details and linked to this record. Their first password is their
+    <strong>last name</strong>, exactly as typed, with the same capitals and spaces. They can change it in My Profile.
+</div>
+
 <div class="content-card form-card">
 
     <form
@@ -150,7 +155,7 @@
             <div class="form-group">
 
                 <label for="email">
-                    Email
+                    Email <span class="required">*</span>
                 </label>
 
                 <input
@@ -158,8 +163,13 @@
                     id="email"
                     name="email"
                     value="{{ old('email') }}"
-                    placeholder="faculty@example.com"
+                    placeholder="name@lnu.edu.ph"
+                    required
                 >
+
+                <span class="form-help">
+                    They sign in with it.
+                </span>
 
                 @error('email')
                     <span class="form-error">
