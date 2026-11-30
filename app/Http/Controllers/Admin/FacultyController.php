@@ -8,8 +8,10 @@ use App\Models\Faculty;
 use App\Models\User;
 use App\Support\SelectedTerm;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -66,25 +68,58 @@ class FacultyController extends Controller
         return view('admin.faculties.create', ['departments' => $this->departments()]);
     }
 
-    public function store(Request $request)
+    /**
+     * Add a faculty member with their login account. A faculty account that
+     * already has this employee number is linked; otherwise one is made from
+     * the same details, with their last name as the first password.
+     */
+    public function store(Request $request): RedirectResponse
     {
+        $accountId = $this->accountToLink((string) $request->input('employee_id'));
+
         $validated = $request->validate([
-            'employee_id' => 'required|string|max:50|unique:faculties,employee_id',
+            'employee_id' => [
+                'required', 'string', 'max:50', 'unique:faculties,employee_id',
+                // A new account takes this employee number, so no other account may have it.
+                ...($accountId === null ? ['unique:users,employee_student_id'] : []),
+            ],
             'first_name' => 'required|string|max:100',
             'middle_name' => 'nullable|string|max:100',
             'last_name' => 'required|string|max:100',
-            'email' => 'nullable|email|max:150|unique:faculties,email',
+            'email' => [
+                'required', 'email', 'max:150', 'unique:faculties,email',
+                ...($accountId === null ? ['unique:users,email'] : []),
+            ],
             'contact_number' => self::CONTACT_NUMBER_RULE,
             'department_id' => 'nullable|integer|exists:departments,id',
-        ], self::CONTACT_NUMBER_MESSAGE);
+        ], [
+            ...self::CONTACT_NUMBER_MESSAGE,
+            'email.required' => 'An email is needed: it is what they sign in with.',
+            'employee_id.unique' => 'This employee number is already used by another faculty record or login account.',
+            'email.unique' => 'This email is already used by another faculty record or login account.',
+        ]);
 
-        $this->rejectTakenAccountDetails($validated, $this->accountToLink($validated['employee_id']));
+        $this->rejectTakenAccountDetails($validated, $accountId);
 
-        $faculty = Faculty::create($validated);
+        $faculty = DB::transaction(function () use ($validated, $accountId): Faculty {
+            $accountId ??= User::create([
+                'employee_student_id' => $validated['employee_id'],
+                'first_name' => $validated['first_name'],
+                'middle_name' => $validated['middle_name'] ?? null,
+                'last_name' => $validated['last_name'],
+                'email' => $validated['email'],
+                'role' => 'faculty',
+                // The first password is the last name; they change it in My Profile.
+                'password' => $validated['last_name'],
+            ])->id;
+
+            // Saving copies the rest (department, contact number) to the account.
+            return Faculty::create([...$validated, 'user_id' => $accountId]);
+        });
 
         return redirect()
             ->to(route('faculties.index').'#unit-'.($faculty->department_id ?? 'none'))
-            ->with('success', 'Faculty member created successfully.');
+            ->with('success', "Faculty member created with a login account: they sign in with {$faculty->email} and their last name, {$faculty->last_name}, as the password.");
     }
 
     public function show(Faculty $faculty)

@@ -86,14 +86,10 @@ class LiveConflictCheckTest extends TestCase
             ->assertExactJson(['conflicts' => [], 'complete' => true]);
     }
 
-    public function test_inactive_classes_and_new_faculty_do_not_conflict(): void
+    public function test_inactive_classes_do_not_conflict(): void
     {
         $this->actingAs($this->admin)
             ->postJson(route('schedules.check'), $this->fullForm(['status' => 'inactive']))
-            ->assertJsonPath('conflicts', []);
-
-        $this->actingAs($this->admin)
-            ->postJson(route('schedules.check'), ['days' => ['M'], 'start_time' => '08:00', 'end_time' => '10:00', 'faculty_id' => 'new'])
             ->assertJsonPath('conflicts', []);
     }
 

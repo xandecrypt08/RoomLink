@@ -264,31 +264,11 @@
             @foreach($faculties as $faculty)
                 <option value="{{ $faculty->id }}">{{ $faculty->last_name }}, {{ $faculty->first_name }}</option>
             @endforeach
-            <option value="new">+ New faculty member</option>
         </select>
 
-        <div class="new-record" data-new-faculty hidden>
-            <div class="form-row">
-                <div class="form-group">
-                    <label for="faculty_first_name">First Name <span class="required">*</span></label>
-                    <input type="text" id="faculty_first_name" name="faculty_first_name" maxlength="100" required>
-                </div>
-                <div class="form-group">
-                    <label for="faculty_last_name">Last Name <span class="required">*</span></label>
-                    <input type="text" id="faculty_last_name" name="faculty_last_name" maxlength="100" required>
-                </div>
-            </div>
-            <div class="form-row">
-                <div class="form-group">
-                    <label for="faculty_employee_id">Employee Number <span class="required">*</span></label>
-                    <input type="text" id="faculty_employee_id" name="faculty_employee_id" maxlength="50" required>
-                </div>
-                <div class="form-group">
-                    <label for="faculty_email">Email</label>
-                    <input type="email" id="faculty_email" name="faculty_email" maxlength="150">
-                </div>
-            </div>
-        </div>
+        <span class="form-help">
+            Not listed? <a href="{{ route('faculties.create') }}">Add them on the Faculty page</a> first; that also makes their login account.
+        </span>
     </div>
 
     <div class="form-group">

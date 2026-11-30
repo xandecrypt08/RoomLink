@@ -83,6 +83,7 @@ class FacultyDepartmentTest extends TestCase
                 'employee_id' => 'FAC100',
                 'first_name' => 'Ana',
                 'last_name' => 'Santos',
+                'email' => 'ana.santos@lnu.edu.ph',
                 'department_id' => $unit->id,
             ])
             ->assertRedirect(route('faculties.index').'#unit-'.$unit->id);
