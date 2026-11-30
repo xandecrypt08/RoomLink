@@ -104,8 +104,6 @@
                     <col class="import-col-check">
                     <col class="import-col-code">
                     <col>
-                    <col class="import-col-term">
-                    <col class="import-col-term">
                     <col class="import-col-status">
                 </colgroup>
 
@@ -114,15 +112,42 @@
                         <th class="import-check-cell">Import</th>
                         <th>Course No.</th>
                         <th>Descriptive Title</th>
-                        <th>Year Level</th>
-                        <th>Semester</th>
                         <th>Status</th>
                     </tr>
                 </thead>
 
-                <tbody>
+                {{-- Grouped like the prospectus: each year and semester, in the document's order; rows without a year last. --}}
+                @php($groups = $rows->groupBy(fn ($row) => ($row['year_level'] ?? 0).'-'.($row['semester'] ?? 0), true)->sortBy(fn ($group, $key) => str_starts_with($key, '0-') ? 1 : 0))
 
-                    @foreach($rows as $index => $row)
+                @foreach($groups as $groupKey => $group)
+
+                    @php([$groupYear, $groupSemester] = array_map('intval', explode('-', $groupKey)))
+                    @php($groupFlagged = collect($group)->keys()->contains(fn ($index) => in_array('year', array_column($notes[$index] ?? [], 'field'), true)))
+
+                    <tbody class="import-term" data-term-group>
+
+                        <tr class="import-term-heading">
+                            <th colspan="4" scope="rowgroup">
+                                <div>
+                                    <select data-group-field="year_level" aria-label="Year level of these subjects" @class(['import-term-select', 'import-input-flagged' => $groupFlagged])>
+                                        <option value="">Year level not set</option>
+                                        @foreach(\App\Models\Subject::YEAR_LEVELS as $value => $label)
+                                            <option value="{{ $value }}" @selected($groupYear === $value)>{{ $label }}</option>
+                                        @endforeach
+                                    </select>
+                                    <span aria-hidden="true">·</span>
+                                    <select data-group-field="semester" aria-label="Semester of these subjects" @class(['import-term-select', 'import-input-flagged' => $groupFlagged])>
+                                        <option value="">Semester not set</option>
+                                        @foreach(\App\Models\Subject::SEMESTERS as $value => $label)
+                                            <option value="{{ $value }}" @selected($groupSemester === $value)>{{ $label }}</option>
+                                        @endforeach
+                                    </select>
+                                    <span class="table-secondary">{{ count($group) }} {{ Str::plural('subject', count($group)) }}</span>
+                                </div>
+                            </th>
+                        </tr>
+
+                    @foreach($group as $index => $row)
 
                         @php($rowNotes = $notes[$index] ?? [])
                         @php($flagged = array_unique(array_column($rowNotes, 'field')))
@@ -153,6 +178,9 @@
                                 @if(! empty($row['read_as']))
                                     <input type="hidden" name="rows[{{ $index }}][read_as]" value="{{ $row['read_as'] }}">
                                 @endif
+                                {{-- Set from the group heading. --}}
+                                <input type="hidden" name="rows[{{ $index }}][year_level]" value="{{ $row['year_level'] ?? '' }}" data-field="year" data-term="year_level">
+                                <input type="hidden" name="rows[{{ $index }}][semester]" value="{{ $row['semester'] ?? '' }}" data-field="year" data-term="semester">
                             </td>
 
                             <td>
@@ -166,24 +194,6 @@
                                     data-field="title"
                                     @if($row['existing']) readonly title="Already in RoomLink; edit it from Subjects." @endif
                                 >
-                            </td>
-
-                            <td>
-                                <select name="rows[{{ $index }}][year_level]" @class(['import-input', 'import-input-flagged' => in_array('year', $flagged, true)]) data-field="year" aria-label="Year level of {{ $row['code'] }}">
-                                    <option value="">Not set</option>
-                                    @foreach(\App\Models\Subject::YEAR_LEVELS as $value => $label)
-                                        <option value="{{ $value }}" @selected(($row['year_level'] ?? null) === $value)>{{ $label }}</option>
-                                    @endforeach
-                                </select>
-                            </td>
-
-                            <td>
-                                <select name="rows[{{ $index }}][semester]" @class(['import-input', 'import-input-flagged' => in_array('year', $flagged, true)]) data-field="year" aria-label="Semester of {{ $row['code'] }}">
-                                    <option value="">Not set</option>
-                                    @foreach(\App\Models\Subject::SEMESTERS as $value => $label)
-                                        <option value="{{ $value }}" @selected(($row['semester'] ?? null) === $value)>{{ $label }}</option>
-                                    @endforeach
-                                </select>
                             </td>
 
                             <td class="nowrap">
@@ -200,7 +210,7 @@
                         @if($rowNotes !== [])
                             <tr class="import-note" data-note-for="{{ $index }}">
                                 <td></td>
-                                <td colspan="5">
+                                <td colspan="3">
                                     <ul>
                                         @foreach($rowNotes as $note)
                                             <li data-note-field="{{ $note['field'] }}">
@@ -223,7 +233,9 @@
 
                     @endforeach
 
-                </tbody>
+                    </tbody>
+
+                @endforeach
 
             </table>
 
@@ -313,6 +325,19 @@
                     title.value = title.value.split(button.dataset.fixFind).join(button.dataset.fixReplace).replace(/\s{2,}/g, ' ').replace(/^[\s\-–—]+/, '').trim();
                     title.dispatchEvent(new Event('change'));
                     button.remove();
+                });
+            });
+        });
+
+        document.querySelectorAll('[data-term-group]').forEach(function (group) {
+            group.querySelectorAll('[data-group-field]').forEach(function (select) {
+                select.addEventListener('change', function () {
+                    group.querySelectorAll('[data-group-field]').forEach(function (both) { both.classList.remove('import-input-flagged'); });
+
+                    group.querySelectorAll('[data-term="' + select.dataset.groupField + '"]').forEach(function (input) {
+                        input.value = select.value;
+                        input.dispatchEvent(new Event('change'));
+                    });
                 });
             });
         });

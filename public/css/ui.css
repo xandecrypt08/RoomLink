@@ -3195,3 +3195,44 @@ tr.import-note.is-resolved {
     font-size: 1.05em;
     font-weight: 700;
 }
+
+/* Import review grouped by year and semester, like a prospectus. */
+.import-term-heading th {
+    padding: 16px 16px 8px;
+    background: var(--brand-soft);
+    text-align: left;
+}
+
+.import-term-heading div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    color: var(--ink);
+}
+
+.import-term-select {
+    padding: 5px 28px 5px 10px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background-color: transparent;
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+
+.import-term-select:hover,
+.import-term-select:focus {
+    border-color: var(--line);
+    background-color: var(--surface);
+}
+
+.import-term-heading .table-secondary {
+    margin-left: 4px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+}
