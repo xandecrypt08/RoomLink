@@ -129,4 +129,59 @@ class SubjectListParserTest extends TestCase
 
         $this->assertSame([null, null], [$subjects[0]['year_level'], $subjects[0]['semester']]);
     }
+
+    /**
+     * Rows as Tesseract read them from a scanned prospectus.
+     */
+    private const SCANNED = "First Year FIRST SEMESTER\n"
+        ."|         . PATHFit-1      Movement Competency Training          2       NONE\n"
+        ."IT-101            Information Technology Fundamentals          2        NONE\n"
+        ."|              _GE-103          The Contemporary World           3       NONE\n"
+        ."IT-108              Programming II - Python                     2        IT-103\n"
+        ."IT-108L             Programming II - Python (Laboratory)        1        IT-103L\n"
+        ."~ {T-409             IT Elective | (Lecture)                    2        IT-108\n"
+        ."IT-109L             IT Elective I (Laboratory)                  1        IT-108L\n"
+        ."IT-110              Data Structure and Algorithms               2        IT-108\n"
+        ."IT-112L.            Integrative Programming and Technologies (Laboratory)     1     IT-107L.\n"
+        ."17-115              Introduction to Human Computer interaction            2      IT-107\n"
+        ."IT-715L             Introduction to Human Computer Interaction (Laboratory)  1   IT-107\n"
+        ."_ IT-116            CISCO | - Routing and Switching Essential      2       IT-113\n"
+        ."{T-117              System Integration and Architecture |          2       IT-112\n"
+        ." T-122             System Analysis and Design                      2       NONE\n"
+        ."IT-1221L.           System Analysis and Design (Laboratory)        1       NONE\n"
+        ."~ FT-105             Mobile Development                            2       IT-103\n"
+        ."IT-421b              Information Management I (Laboratory)         1       IT-108L\n"
+        ."PATHFit                                   8                             tte\n";
+
+    public function test_scanned_rows_are_repaired(): void
+    {
+        $subjects = collect((new SubjectListParser)->parse(self::SCANNED, fromOcr: true))->pluck('title', 'code')->all();
+
+        $this->assertSame([
+            'PATHFIT-1' => 'Movement Competency Training',
+            'IT-101' => 'Information Technology Fundamentals',
+            'GE-103' => 'The Contemporary World',
+            'IT-108' => 'Programming II - Python',
+            'IT-108L' => 'Programming II - Python (Laboratory)',
+            'IT-109' => 'IT Elective I (Lecture)',
+            'IT-109L' => 'IT Elective I (Laboratory)',
+            'IT-110' => 'Data Structure and Algorithms',
+            'IT-112L' => 'Integrative Programming and Technologies (Laboratory)',
+            'IT-115' => 'Introduction to Human Computer interaction',
+            'IT-115L' => 'Introduction to Human Computer Interaction (Laboratory)',
+            'IT-116' => 'CISCO I - Routing and Switching Essential',
+            'IT-117' => 'System Integration and Architecture I',
+            'IT-122' => 'System Analysis and Design',
+            'IT-122L' => 'System Analysis and Design (Laboratory)',
+            'IT-105' => 'Mobile Development',
+            'IT-421B' => 'Information Management I (Laboratory)',
+        ], $subjects);
+    }
+
+    public function test_typed_documents_are_not_repaired_like_scans(): void
+    {
+        $subjects = (new SubjectListParser)->parse("FT-105  Film Theory  3\nFT-106  Film Practice  3\n");
+
+        $this->assertSame(['FT-105', 'FT-106'], array_column($subjects, 'code'));
+    }
 }

@@ -29,13 +29,13 @@ class SubjectListParser
      * A course number: up to 4 digits with an optional letter (110, 1, 101A),
      * or a Roman numeral (PE II).
      */
-    private const NUMBER = '(?:\d{1,4}[A-Z]?|IV|V?I{1,3})';
+    private const NUMBER = '(?:\d{1,4}[A-Za-z]?|IV|V?I{1,3})';
 
     /**
      * A course code: a prefix of one or two words (PATHFIT, IT Elec,
      * NSTP-CWTS), an optional space or dash, then the course number.
      */
-    private const CODE = '(?<letters>'.self::WORD.'(?:[ -]'.self::WORD.')?)\s*[-–—.]?\s*(?<number>'.self::NUMBER.')(?=[\s|:\-–—]|$)';
+    private const CODE = '(?<letters>'.self::WORD.'(?:[ -]'.self::WORD.')?)[ \t]{0,2}[-–—.]?[ \t]{0,2}(?<number>'.self::NUMBER.')(?=[\s|:\-–—]|$)';
 
     /**
      * Words that look like a code when followed by a number but start other
@@ -57,7 +57,15 @@ class SubjectListParser
      *
      * @var array<string, string>
      */
-    private const OCR_LETTER_FIXES = ['1' => 'I', 'l' => 'I', '|' => 'I', '!' => 'I', '(' => 'I', '[' => 'I', '7' => 'T', '0' => 'O', '5' => 'S', '8' => 'B'];
+    private const OCR_LETTER_FIXES = ['1' => 'I', 'l' => 'I', '|' => 'I', '!' => 'I', '(' => 'I', '[' => 'I', '{' => 'I', '7' => 'T', '0' => 'O', '5' => 'S', '8' => 'B'];
+
+    /**
+     * Capitals OCR sometimes reads in place of another ("FT-105" for "IT-105"),
+     * only fixed when the result is a prefix read correctly elsewhere.
+     *
+     * @var array<string, string>
+     */
+    private const OCR_CAPITAL_FIXES = ['F' => 'I', 'L' => 'I', 'J' => 'I', 'H' => 'I', 'Y' => 'T'];
 
     /**
      * A year level heading at the start of a line, optionally with its
@@ -81,12 +89,13 @@ class SubjectListParser
     {
         $lines = preg_split('/\R/u', $text);
         $subjects = [];
+        $found = [];
 
         // Code prefixes read correctly elsewhere in the document (IT, GE, ...),
         // used to accept repairs of misread ones such as "(7-111".
         $knownPrefixes = $fromOcr
-            ? collect($lines)->map(fn (string $line) => $this->parseLine($line)['code'] ?? null)
-                ->filter()->map(fn (string $code) => strtok($code, '-'))->unique()->all()
+            ? collect($lines)->map(fn (string $line) => $this->parseLine($this->withoutOcrNoise($line))['code'] ?? null)
+                ->filter()->map(fn (string $code) => strtok($code, '-'))->countBy()->all()
             : [];
 
         $yearLevel = null;
@@ -106,14 +115,109 @@ class SubjectListParser
                 continue;
             }
 
-            $subject = $this->parseLine($fromOcr ? $this->withOcrLettersFixed($line, $knownPrefixes) : $line);
+            $subject = $this->parseLine($fromOcr ? $this->withOcrLettersFixed($this->withoutOcrNoise($line), $knownPrefixes) : $line);
 
-            if ($subject !== null && ! isset($subjects[$subject['code']])) {
-                $subjects[$subject['code']] = [...$subject, 'year_level' => $yearLevel, 'semester' => $semester];
+            if ($subject !== null) {
+                $found[] = [...$subject, 'year_level' => $yearLevel, 'semester' => $semester];
             }
         }
 
+        if ($fromOcr) {
+            $found = $this->withLabCodesFromTheirLectures($found);
+        }
+
+        foreach ($found as $subject) {
+            $subjects[$subject['code']] ??= $subject;
+        }
+
         return array_values($subjects);
+    }
+
+    /**
+     * Specks and table borders OCR reads in front of a code ("_ IT-116",
+     * "_GE-103", "| . PATHFit-1", "~ FT-105"), a full stop or comma stuck to
+     * its end ("IT-112L.", "IT-120L,"), and a capital I read as a border
+     * inside a title ("CISCO | - Networking", "Architecture |").
+     */
+    private function withoutOcrNoise(string $line): string
+    {
+        $line = (string) preg_replace('/^\s*(?:\|\s+|[,_~;:.\'"`‘’«»°*=\-]+\s*)+(?=\S)/u', '', $line);
+        $line = (string) preg_replace('/^(\s*\S{1,10}?[-–—]?\s?\d{1,4}[A-Za-z]?)[.,;](?=\s)/u', '$1', $line);
+
+        return (string) preg_replace('/(?<=\pL) \|(?= [\s\-–—]*\pL| ?\(| *$|  )/u', ' I', $line);
+    }
+
+    /**
+     * A laboratory row is usually right after its lecture, with the same
+     * title plus "(Laboratory)", and its code is the lecture's plus "L". OCR
+     * often misreads a digit of one of them ("IT-715L" under "IT-115"); the
+     * lecture's code is trusted, since "L" and "1" are the usual confusion.
+     *
+     * @param  list<array{code: string, title: string, year_level: int|null, semester: int|null}>  $found
+     * @return list<array{code: string, title: string, year_level: int|null, semester: int|null}>
+     */
+    private function withLabCodesFromTheirLectures(array $found): array
+    {
+        $simple = fn (string $title): string => (string) preg_replace('/[^a-z0-9]/', '', strtolower(
+            (string) preg_replace('/\(?\s*(?:lab(?:oratory)?|lec(?:ture)?)\.?\s*\)?\s*$/i', '', $title),
+        ));
+
+        for ($i = 1; $i < count($found); $i++) {
+            $lecture = $found[$i - 1];
+            $lab = $found[$i];
+
+            if (! preg_match('/\blab(?:oratory)?\b/i', $lab['title']) || preg_match('/\blab(?:oratory)?\b/i', $lecture['title'])
+                || ! preg_match('/^[A-Z]+(?:-[A-Z]+)*-\d{1,4}$/', $lecture['code'])) {
+                continue;
+            }
+
+            similar_text($simple($lecture['title']), $simple($lab['title']), $percent);
+
+            if ($percent < 85 || $lab['code'] === $lecture['code'].'L') {
+                continue;
+            }
+
+            $labAsLecture = (string) preg_replace('/L$/', '', $lab['code']);
+
+            // The digit OCR misread is in one of them: keep the code whose number
+            // is closer to the rows around the pair ("IT-409" between IT-113 and IT-110).
+            if (preg_match('/^[A-Z]+(?:-[A-Z]+)*-\d{1,4}$/', $labAsLecture)
+                && $this->fitsBetweenNeighbours($labAsLecture, $found, $i - 1, $i)
+                && ! $this->fitsBetweenNeighbours($lecture['code'], $found, $i - 1, $i)) {
+                $found[$i - 1]['code'] = $labAsLecture;
+            } else {
+                $found[$i]['code'] = $lecture['code'].'L';
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * Whether a code's number lies (nearly) between the numbers of the same
+     * prefix just before $first and just after $last ("IT-109" between IT-108L and
+     * IT-110, unlike a misread "IT-409").
+     *
+     * @param  list<array{code: string, title: string, year_level: int|null, semester: int|null}>  $found
+     */
+    private function fitsBetweenNeighbours(string $code, array $found, int $first, int $last): bool
+    {
+        $prefix = strtok($code, '-');
+        $number = fn (string $code): int => (int) preg_replace('/\D/', '', substr($code, strrpos($code, '-') + 1));
+        $around = [];
+
+        foreach ([[$first - 1, -1], [$last + 1, 1]] as [$index, $step]) {
+            for (; $index >= 0 && $index < count($found); $index += $step) {
+                if (str_starts_with($found[$index]['code'], $prefix.'-')) {
+                    $around[] = $number($found[$index]['code']);
+
+                    break;
+                }
+            }
+        }
+
+        // A little slack: rows may skip numbers, or the neighbours be another year's.
+        return count($around) === 2 && $number($code) >= min($around) - 5 && $number($code) <= max($around) + 5;
     }
 
     /**
@@ -155,16 +259,47 @@ class SubjectListParser
      * read correctly elsewhere in the document, so a line like "15-2 ..." is
      * not turned into a made-up "IS-2".
      *
-     * @param  list<string>  $knownPrefixes
+     * @param  array<string, int>  $knownPrefixes  prefix => how many rows used it
      */
     private function withOcrLettersFixed(string $line, array $knownPrefixes): string
     {
+        $common = fn (string $prefix): bool => ($knownPrefixes[$prefix] ?? 0) >= 3;
+        $rare = fn (string $prefix): bool => ($knownPrefixes[$prefix] ?? 0) <= 1;
+
+        // One letter left of a common prefix ("T-122" or "1-124" for "IT-122"):
+        // the only common prefix that starts or ends with it.
+        $line = (string) preg_replace_callback(
+            '/^(\s*)([A-Za-z1|!({\[])(\s?[-–—]\s?\d{2,4}[A-Z]?\s)/u',
+            function (array $match) use ($knownPrefixes, $common): string {
+                $letter = strtr($match[2], self::OCR_LETTER_FIXES);
+                $candidates = collect($knownPrefixes)
+                    ->filter(fn (int $count, string $prefix) => $common($prefix) && (str_starts_with($prefix, $letter) || str_ends_with($prefix, $letter)))
+                    ->sortDesc();
+
+                // The only one, or one used far more than the others (IT over PATHFIT).
+                $best = $candidates->keys()->first();
+                $runnerUp = $candidates->values()->get(1, 0);
+
+                return $best !== null && $candidates->first() >= 3 * $runnerUp ? $match[1].$best.$match[3] : $match[0];
+            },
+            $line,
+        );
+
         return preg_replace_callback(
-            '/^(\s*(?:\d{1,3}[.)]\s+)?)([A-Za-z0-9|!(\[]{2,8})(\s*[-–—]\s*\d{1,4}[A-Z]?\s)/u',
-            function (array $match) use ($knownPrefixes): string {
+            '/^(\s*(?:\d{1,3}[.)]\s+)?)([A-Za-z0-9|!({\[]{2,8})(\s*[-–—]\s*\d{1,4}[A-Z]?\s)/u',
+            function (array $match) use ($knownPrefixes, $common, $rare): string {
                 $letters = strtr($match[2], self::OCR_LETTER_FIXES);
 
-                $trusted = preg_match('/[A-Z]/', $match[2]) || in_array($letters, $knownPrefixes, true);
+                // A misread capital ("FT" for "IT"): a rare prefix that becomes a common one.
+                if (! $common($letters) && $rare($match[2])) {
+                    $capitalFix = strtr($letters, self::OCR_CAPITAL_FIXES);
+
+                    if ($capitalFix !== $letters && $common($capitalFix)) {
+                        return $match[1].$capitalFix.$match[3];
+                    }
+                }
+
+                $trusted = preg_match('/[A-Z]/', $match[2]) || isset($knownPrefixes[$letters]);
 
                 if ($letters === $match[2] || ! preg_match('/^[A-Z]{2,8}$/', $letters) || ! $trusted) {
                     return $match[0];
