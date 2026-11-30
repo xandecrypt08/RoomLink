@@ -3084,3 +3084,10 @@ textarea:is([readonly], :disabled):focus {
 .locator-contact:focus-visible {
     text-decoration: underline;
 }
+
+/* A note about what happens, not a problem. */
+.alert-info {
+    border: 1px solid #cfdde7;
+    background: var(--brand-soft);
+    color: var(--ink);
+}

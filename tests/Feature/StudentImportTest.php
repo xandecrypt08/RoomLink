@@ -35,12 +35,10 @@ class StudentImportTest extends TestCase
     /**
      * @param  array<int, array<string, mixed>>  $rows
      */
-    private function createAccounts(array $rows, string $password = 'welcome-2026'): TestResponse
+    private function createAccounts(array $rows): TestResponse
     {
         return $this->actingAs($this->admin)->post(route('users.import.store'), [
             'department' => 'BSIT',
-            'password' => $password,
-            'password_confirmation' => $password,
             'rows' => $rows,
         ]);
     }
@@ -89,7 +87,7 @@ class StudentImportTest extends TestCase
 
         $student = User::where('employee_student_id', '2401361')->sole();
         $this->assertSame(['2401361@lnu.edu.ph', 'student', 'BSIT', 'Diocton'], [$student->email, $student->role, $student->department, $student->last_name]);
-        $this->assertTrue(Hash::check('welcome-2026', $student->password));
+        $this->assertTrue(Hash::check('Diocton', $student->password));
         $this->assertDatabaseMissing('users', ['employee_student_id' => '2401362']);
     }
 
@@ -105,14 +103,14 @@ class StudentImportTest extends TestCase
         $this->assertSame('Alex', $existing->fresh()->first_name);
     }
 
-    public function test_a_password_is_needed_and_the_review_keeps_the_edits(): void
+    public function test_a_missing_name_is_refused_and_the_review_keeps_the_edits(): void
     {
         $this->createAccounts([
-            ['import' => '1', 'student_id' => '2401361', 'last_name' => 'Diocton', 'first_name' => 'Alexandre'],
-        ], password: '')
+            ['import' => '1', 'student_id' => '2401361', 'last_name' => '', 'first_name' => 'Alexandre'],
+        ])
             ->assertOk()
             ->assertViewIs('admin.users.import-preview')
-            ->assertSee('Set the password the students will first sign in with.')
+            ->assertSee('Every selected row needs a last name.')
             ->assertSee('value="Alexandre"', false);
 
         $this->assertSame(1, User::count());

@@ -40,51 +40,9 @@
         @include('admin.users.partials.fields')
 
 
-        <div class="form-row">
-
-            <div class="form-group">
-
-                <label for="password">
-                    Password
-                </label>
-
-                <input
-                    type="password"
-                    id="password"
-                    name="password"
-                    autocomplete="new-password"
-                    required
-                >
-
-                <span class="form-help">
-                    At least 8 characters.
-                </span>
-
-                @error('password')
-                    <span class="form-error">
-                        {{ $message }}
-                    </span>
-                @enderror
-
-            </div>
-
-
-            <div class="form-group">
-
-                <label for="password_confirmation">
-                    Confirm Password
-                </label>
-
-                <input
-                    type="password"
-                    id="password_confirmation"
-                    name="password_confirmation"
-                    autocomplete="new-password"
-                    required
-                >
-
-            </div>
-
+        <div class="alert alert-info">
+            Their first password is their <strong>last name</strong>, exactly as typed above, with the same capitals and
+            spaces (for example <strong>Dela Cruz</strong>). They can change it in My Profile.
         </div>
 
 

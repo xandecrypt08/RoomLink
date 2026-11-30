@@ -67,13 +67,11 @@ class UserController extends Controller
     {
         $this->useStudentEmail($request);
 
-        $validated = $this->withFacultyDetails($request->validate([
-            ...$this->accountRules(),
-            'password' => ['required', 'confirmed', Password::min(8)],
-        ]));
+        $validated = $this->withFacultyDetails($request->validate($this->accountRules()));
 
         $user = DB::transaction(function () use ($validated): User {
-            $user = User::create($validated);
+            // The first password is the last name; they change it in My Profile.
+            $user = User::create([...$validated, 'password' => $validated['last_name']]);
 
             $this->syncFacultyLink($user, $validated['faculty_id'] ?? null);
 
@@ -82,7 +80,7 @@ class UserController extends Controller
 
         return redirect()
             ->route('users.index', ['role' => $user->role])
-            ->with('success', "Account for {$user->full_name} created successfully.");
+            ->with('success', "Account for {$user->full_name} created successfully. Their password is their last name, {$user->last_name}.");
     }
 
     public function edit(User $user): View
@@ -120,19 +118,22 @@ class UserController extends Controller
     }
 
     /**
-     * Set a new password chosen by the administrator.
+     * Set the password back to the last name, or to one the administrator
+     * chooses, for someone who forgot theirs.
      */
     public function resetPassword(Request $request, User $user): RedirectResponse
     {
         $validated = $request->validate([
-            'password' => ['required', 'confirmed', Password::min(8)],
+            'password' => ['nullable', 'confirmed', Password::min(8)],
         ]);
 
-        $user->update(['password' => $validated['password']]);
+        $toLastName = blank($validated['password'] ?? null);
+
+        $user->update(['password' => $toLastName ? $user->last_name : $validated['password']]);
 
         return redirect()
             ->route('users.edit', $user)
-            ->with('success', "Password for {$user->full_name} has been reset.");
+            ->with('success', "Password for {$user->full_name} has been reset".($toLastName ? " to their last name, {$user->last_name}." : '.'));
     }
 
     /**

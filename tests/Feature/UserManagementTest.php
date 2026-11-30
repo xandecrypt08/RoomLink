@@ -121,10 +121,12 @@ class UserManagementTest extends TestCase
         $user = User::where('email', '2024-1234@lnu.edu.ph')->firstOrFail();
         $this->assertSame('student', $user->role);
         $this->assertTrue($user->is_active);
-        $this->assertTrue(Hash::check('secret-pass', $user->password));
+        // The first password is the last name, whatever was typed as a password.
+        $this->assertTrue(Hash::check('Santos', $user->password));
+        $response->assertSessionHas('success', 'Account for Maria Santos created successfully. Their password is their last name, Santos.');
 
         auth()->logout();
-        $this->post(route('login.submit'), ['email' => $user->email, 'password' => 'secret-pass'])
+        $this->post(route('login.submit'), ['email' => $user->email, 'password' => 'Santos'])
             ->assertRedirect(route('student.dashboard'));
     }
 
@@ -180,17 +182,40 @@ class UserManagementTest extends TestCase
         $response->assertSessionHasErrors(['email', 'employee_student_id']);
     }
 
-    public function test_password_must_be_confirmed_and_at_least_8_characters(): void
+    public function test_the_first_password_keeps_the_last_names_capitals_and_spaces(): void
     {
+        $this->actingAs($this->admin)->post(route('users.store'), $this->accountData(['last_name' => 'Dela Cruz', 'role' => 'admin', 'email' => 'dc@lnu.edu.ph']));
+
+        $user = User::where('email', 'dc@lnu.edu.ph')->sole();
+        $this->assertTrue(Hash::check('Dela Cruz', $user->password));
+        $this->assertFalse(Hash::check('dela cruz', $user->password));
+        $this->assertFalse(Hash::check('DelaCruz', $user->password));
+    }
+
+    public function test_a_password_typed_when_resetting_must_be_confirmed_and_at_least_8_characters(): void
+    {
+        $user = User::factory()->student()->create();
+
         $this->actingAs($this->admin)
-            ->post(route('users.store'), $this->accountData(['password' => 'short', 'password_confirmation' => 'short']))
+            ->patch(route('users.password', $user), ['password' => 'short', 'password_confirmation' => 'short'])
             ->assertSessionHasErrors('password');
 
         $this->actingAs($this->admin)
-            ->post(route('users.store'), $this->accountData(['password_confirmation' => 'different-pass']))
+            ->patch(route('users.password', $user), ['password' => 'brand-new-pass', 'password_confirmation' => 'different-pass'])
             ->assertSessionHasErrors('password');
 
-        $this->assertDatabaseMissing('users', ['email' => 'maria.santos@lnu.edu.ph']);
+        $this->assertTrue(Hash::check('password', $user->fresh()->password));
+    }
+
+    public function test_resetting_without_a_new_password_sets_it_back_to_the_last_name(): void
+    {
+        $user = User::factory()->student()->create(['last_name' => 'Dela Cruz']);
+
+        $this->actingAs($this->admin)
+            ->patch(route('users.password', $user), ['password' => '', 'password_confirmation' => ''])
+            ->assertSessionHas('success', "Password for {$user->full_name} has been reset to their last name, Dela Cruz.");
+
+        $this->assertTrue(Hash::check('Dela Cruz', $user->fresh()->password));
     }
 
     public function test_admin_can_edit_an_account_without_changing_its_password(): void

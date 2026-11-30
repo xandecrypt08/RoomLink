@@ -602,3 +602,88 @@
     }
 
 }
+
+
+/* =========================================================
+   FORGOT PASSWORD
+   ========================================================= */
+
+.login-options {
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.forgot-link {
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    color: var(--primary);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.forgot-link:hover,
+.forgot-link:focus-visible {
+    color: var(--primary-dark);
+    text-decoration: underline;
+}
+
+.forgot-dialog {
+    /* The page's reset removes a dialog's own centring. */
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    height: fit-content;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    width: min(440px, calc(100vw - 32px));
+    padding: 26px 26px 22px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 24px 60px rgba(24, 48, 66, 0.25);
+}
+
+.forgot-dialog::backdrop {
+    background: rgba(24, 48, 66, 0.45);
+}
+
+.forgot-dialog h2 {
+    margin: 0 0 10px;
+    font-size: 19px;
+}
+
+.forgot-dialog p,
+.forgot-dialog li {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.forgot-dialog p {
+    margin: 0 0 12px;
+}
+
+.forgot-dialog ul {
+    margin: 0 0 20px;
+    padding-left: 18px;
+}
+
+.forgot-dialog li + li {
+    margin-top: 6px;
+}
+
+.forgot-dialog strong {
+    color: var(--text);
+}
+
+.forgot-dialog form {
+    margin: 0;
+}
+
+.forgot-close {
+    justify-content: center;
+}
