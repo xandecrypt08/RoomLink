@@ -242,6 +242,18 @@
 
                                         </form>
 
+                                        @unless($user->is_active)
+                                            <form
+                                                method="POST"
+                                                action="{{ route('users.destroy', $user) }}"
+                                                onsubmit="return confirm('Delete the account for {{ addslashes($user->full_name) }}? This cannot be undone. Their ID number {{ addslashes($user->employee_student_id) }} can then be used for a new account.');"
+                                            >
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="action-delete">Delete</button>
+                                            </form>
+                                        @endunless
+
                                     @endunless
 
                                 </div>

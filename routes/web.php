@@ -213,7 +213,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->group(function () {
 
     Route::resource('schedules', ClassSessionController::class)->except('show');
 
-    /* User accounts (RLNK-208). Accounts are deactivated, never deleted. */
+    /* User accounts (RLNK-208). Accounts are deactivated first; only a deactivated account can be deleted. */
     Route::patch('/users/{user}/password', [UserController::class, 'resetPassword'])
         ->name('users.password');
 
@@ -230,7 +230,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->group(function () {
     Route::post('/users/import', [StudentImportController::class, 'store'])
         ->name('users.import.store');
 
-    Route::resource('users', UserController::class)->except(['show', 'destroy']);
+    Route::resource('users', UserController::class)->except('show');
 
 });
 

@@ -97,9 +97,15 @@ class RoomIssue extends Model
         return $this->belongsTo(Room::class);
     }
 
+    /**
+     * Who reported it. A deleted account shows as "Removed account".
+     */
     public function reporter(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'reported_by');
+        return $this->belongsTo(User::class, 'reported_by')->withDefault([
+            'first_name' => 'Removed',
+            'last_name' => 'account',
+        ]);
     }
 
     public function updates(): HasMany
@@ -178,7 +184,7 @@ class RoomIssue extends Model
 
         $this->refresh();
 
-        if (! $this->reporter->is($user)) {
+        if ($this->reporter->exists && ! $this->reporter->is($user)) {
             $this->reporter->notify(new RoomIssueUpdated($this, $note));
         }
     }

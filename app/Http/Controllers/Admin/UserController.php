@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Faculty;
 use App\Models\User;
+use App\Support\ProfilePhoto;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -132,6 +133,31 @@ class UserController extends Controller
         return redirect()
             ->route('users.edit', $user)
             ->with('success', "Password for {$user->full_name} has been reset.");
+    }
+
+    /**
+     * Delete a deactivated account so its ID number and email can be used by
+     * someone else. Its faculty record, room issues and history are kept.
+     */
+    public function destroy(Request $request, User $user, ProfilePhoto $profilePhoto): RedirectResponse
+    {
+        if ($user->is($request->user()) || $user->is_active) {
+            return redirect()
+                ->route('users.index', ['role' => $user->role])
+                ->with('error', 'Only a deactivated account can be deleted. Deactivate it first.');
+        }
+
+        DB::transaction(function () use ($user): void {
+            $user->notifications()->delete();
+            DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
+            $user->delete();
+        });
+
+        $profilePhoto->delete($user->profile_photo);
+
+        return redirect()
+            ->route('users.index', ['role' => $user->role])
+            ->with('success', "Account for {$user->full_name} was deleted. Its ID number {$user->employee_student_id} can now be used for a new account.");
     }
 
     /**
