@@ -3098,3 +3098,100 @@ textarea:is([readonly], :disabled):focus {
     background: var(--brand-soft);
     color: var(--ink);
 }
+
+/* ---------------------------------------------------------
+   IMPORT REVIEW: rows that may have been read wrong
+   --------------------------------------------------------- */
+
+.import-checks ul {
+    margin: 8px 0 0;
+    padding-left: 18px;
+    max-height: 220px;
+    overflow-y: auto;
+}
+
+.import-checks li + li {
+    margin-top: 3px;
+}
+
+.import-checks a {
+    font-weight: 700;
+    color: inherit;
+}
+
+.import-checks li.is-resolved {
+    opacity: .5;
+    text-decoration: line-through;
+}
+
+.import-checks.is-done {
+    border-color: #b9dfc6;
+    background: #eaf7ef;
+    color: #1f6b3a;
+}
+
+tr.import-flagged td {
+    background: #fff8e6;
+}
+
+tr.import-flagged {
+    scroll-margin-top: 90px;
+}
+
+.import-input.import-input-flagged {
+    border-color: #e0a106;
+    box-shadow: 0 0 0 2px rgba(224, 161, 6, .25);
+    background: #fffdf5;
+}
+
+tr.import-note td {
+    padding-top: 0;
+    background: #fff8e6;
+    border-top: 0;
+}
+
+tr.import-note.is-resolved {
+    display: none;
+}
+
+.import-note ul {
+    margin: 0;
+    padding: 0 0 8px;
+    list-style: none;
+}
+
+.import-note li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    color: #7a5200;
+    font-size: 12.5px;
+}
+
+.import-note li::before {
+    content: "!";
+    display: inline-grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #e0a106;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.import-note li.is-resolved {
+    display: none;
+}
+
+/* Readings quoted in import notes, in a font where l, I and 1 differ. */
+.import-char {
+    padding: 0 3px;
+    border-radius: 3px;
+    background: rgba(224, 161, 6, .15);
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 1.05em;
+    font-weight: 700;
+}

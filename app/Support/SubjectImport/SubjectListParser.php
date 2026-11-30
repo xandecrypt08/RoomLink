@@ -83,7 +83,7 @@ class SubjectListParser
     /**
      * @param  bool  $fromOcr  the text was read from a photo, so letters in a
      *                         course code may have been misread as digits or symbols
-     * @return list<array{code: string, title: string, year_level: int|null, semester: int|null}>
+     * @return list<array{code: string, title: string, year_level: int|null, semester: int|null, read_as?: string}>
      */
     public function parse(string $text, bool $fromOcr = false): array
     {
@@ -115,11 +115,22 @@ class SubjectListParser
                 continue;
             }
 
-            $subject = $this->parseLine($fromOcr ? $this->withOcrLettersFixed($this->withoutOcrNoise($line), $knownPrefixes) : $line);
+            $cleaned = $fromOcr ? $this->withoutOcrNoise($line) : $line;
+            $subject = $this->parseLine($fromOcr ? $this->withOcrLettersFixed($cleaned, $knownPrefixes) : $line);
 
-            if ($subject !== null) {
-                $found[] = [...$subject, 'year_level' => $yearLevel, 'semester' => $semester];
+            if ($subject === null) {
+                continue;
             }
+
+            // What the code looked like before it was repaired, for the review.
+            $asRead = $this->parseLine($cleaned)['code'] ?? (preg_match('/^\s*(\S+)/u', $cleaned, $token) ? $token[1] : null);
+
+            $found[] = [
+                ...$subject,
+                'year_level' => $yearLevel,
+                'semester' => $semester,
+                ...($asRead !== null && $asRead !== $subject['code'] ? ['read_as' => $asRead] : []),
+            ];
         }
 
         if ($fromOcr) {
@@ -184,8 +195,10 @@ class SubjectListParser
             if (preg_match('/^[A-Z]+(?:-[A-Z]+)*-\d{1,4}$/', $labAsLecture)
                 && $this->fitsBetweenNeighbours($labAsLecture, $found, $i - 1, $i)
                 && ! $this->fitsBetweenNeighbours($lecture['code'], $found, $i - 1, $i)) {
+                $found[$i - 1]['read_as'] ??= $lecture['code'];
                 $found[$i - 1]['code'] = $labAsLecture;
             } else {
+                $found[$i]['read_as'] ??= $lab['code'];
                 $found[$i]['code'] = $lecture['code'].'L';
             }
         }

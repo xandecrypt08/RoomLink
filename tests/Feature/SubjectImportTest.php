@@ -339,4 +339,41 @@ class SubjectImportTest extends TestCase
         $this->assertSame([3, 3], $links['BSIT']);
         $this->assertSame([2, 2], $links['BSED']);
     }
+
+    public function test_the_review_points_out_rows_that_may_have_been_read_wrong(): void
+    {
+        $text = 'First Year FIRST SEMESTER
+'
+            .'IT-123	IT Elective lV (Lecture)	2
+'
+            .'IT-424	Seminars and Fieldtrip	3
+'
+            .'IT-132	Information Assurance and Security II	2
+';
+
+        $this->actingAs($this->admin)
+            ->post(route('subjects.import.preview'), [
+                'document' => UploadedFile::fake()->createWithContent('prospectus.txt', $text),
+                'programs' => [$this->bsit->id],
+            ])
+            ->assertOk()
+            ->assertSee('2 rows may have been read wrong.')
+            ->assertSee('href="#import-row-1"', false)
+            ->assertSee('IT-424 is out of order between IT-123 and IT-132. A digit may have been misread.')
+            ->assertSee('data-fix-replace="IV"', false)
+            ->assertSee('Use <code class="import-char">IV</code>', false)
+            ->assertSee('“<code class="import-char">lV</code>” in the title is probably IV.', false);
+    }
+
+    public function test_a_clean_review_says_nothing_needs_checking(): void
+    {
+        $this->actingAs($this->admin)
+            ->post(route('subjects.import.preview'), [
+                'document' => UploadedFile::fake()->createWithContent('prospectus.txt', self::PROSPECTUS),
+                'programs' => [$this->bsit->id],
+            ])
+            ->assertOk()
+            ->assertDontSee('data-checks-count>', false)
+            ->assertDontSee('data-note-for="', false);
+    }
 }

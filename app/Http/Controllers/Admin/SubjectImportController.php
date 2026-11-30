@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Program;
 use App\Models\Subject;
 use App\Support\SubjectImport\DocumentText;
+use App\Support\SubjectImport\ImportChecks;
 use App\Support\SubjectImport\SubjectListParser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -78,6 +79,7 @@ class SubjectImportController extends Controller
 
         return view('admin.subjects.import-preview', [
             'rows' => $rows,
+            'notes' => $this->notes($rows),
             'programs' => $programs,
             'fileName' => $request->file('document')->getClientOriginalName(),
             'pages' => $extracted->pages,
@@ -177,17 +179,45 @@ class SubjectImportController extends Controller
             'year_level' => filled($row['year_level'] ?? null) ? (int) $row['year_level'] : null,
             'semester' => filled($row['semester'] ?? null) ? (int) $row['semester'] : null,
             'import' => ! empty($row['import']),
+            'read_as' => filled($row['read_as'] ?? null) ? (string) $row['read_as'] : null,
             'existing' => $existing->get(Subject::normalizeCode((string) ($row['code'] ?? ''))),
         ]);
 
         return view('admin.subjects.import-preview', [
             'rows' => $rows,
+            'notes' => $this->notes($rows),
             'programs' => Program::whereKey($request->input('programs'))->orderBy('program_code')->get(),
             'fileName' => 'your document',
             'pages' => 1,
             'usedOcr' => false,
             'text' => '',
         ]);
+    }
+
+    /**
+     * What to check on each row (see ImportChecks). A subject already in
+     * RoomLink keeps its own title, so only its code is checked.
+     *
+     * @param  Collection<int, array<string, mixed>>  $rows
+     * @return array<int, list<array{field: string, message: string, find?: string, replace?: string}>>
+     */
+    private function notes(Collection $rows): array
+    {
+        $notes = app(ImportChecks::class)->check($rows->map(fn (array $row) => [
+            'code' => Subject::normalizeCode((string) $row['code']),
+            'title' => (string) ($row['existing']?->subject_name ?? $row['title']),
+            'year_level' => $row['year_level'] ?? null,
+            'semester' => $row['semester'] ?? null,
+            'read_as' => $row['read_as'] ?? null,
+        ])->values()->all());
+
+        foreach ($notes as $index => $rowNotes) {
+            if ($rows[$index]['existing'] ?? null) {
+                $notes[$index] = array_values(array_filter($rowNotes, fn (array $note) => $note['field'] !== 'title'));
+            }
+        }
+
+        return array_filter($notes);
     }
 
     /**
