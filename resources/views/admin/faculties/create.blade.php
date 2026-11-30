@@ -145,25 +145,57 @@
         </div>
 
 
-        <div class="form-group">
+        <div class="form-row">
 
-            <label for="email">
-                Email
-            </label>
+            <div class="form-group">
 
-            <input
-                type="email"
-                id="email"
-                name="email"
-                value="{{ old('email') }}"
-                placeholder="faculty@example.com"
-            >
+                <label for="email">
+                    Email
+                </label>
 
-            @error('email')
-                <span class="form-error">
-                    {{ $message }}
+                <input
+                    type="email"
+                    id="email"
+                    name="email"
+                    value="{{ old('email') }}"
+                    placeholder="faculty@example.com"
+                >
+
+                @error('email')
+                    <span class="form-error">
+                        {{ $message }}
+                    </span>
+                @enderror
+
+            </div>
+
+
+            <div class="form-group">
+
+                <label for="contact_number">
+                    Contact Number
+                </label>
+
+                <input
+                    type="tel"
+                    id="contact_number"
+                    name="contact_number"
+                    value="{{ old('contact_number') }}"
+                    placeholder="0917 123 4567"
+                    autocomplete="off"
+                >
+
+                <span class="form-help">
+                    Students see it in the Faculty Locator.
                 </span>
-            @enderror
+
+                @error('contact_number')
+                    <span class="form-error">
+                        {{ $message }}
+                    </span>
+                @enderror
+
+            </div>
 
         </div>
 

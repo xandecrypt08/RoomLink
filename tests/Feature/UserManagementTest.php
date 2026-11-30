@@ -117,7 +117,8 @@ class UserManagementTest extends TestCase
         $response->assertRedirect(route('users.index', ['role' => 'student']));
         $response->assertSessionHasNoErrors();
 
-        $user = User::where('email', 'maria.santos@lnu.edu.ph')->firstOrFail();
+        // A student's email is their student ID, whatever was typed.
+        $user = User::where('email', '2024-1234@lnu.edu.ph')->firstOrFail();
         $this->assertSame('student', $user->role);
         $this->assertTrue($user->is_active);
         $this->assertTrue(Hash::check('secret-pass', $user->password));
@@ -151,7 +152,7 @@ class UserManagementTest extends TestCase
         ]));
 
         $response->assertSessionHasErrors('faculty_id');
-        $this->assertDatabaseMissing('users', ['email' => 'maria.santos@lnu.edu.ph']);
+        $this->assertDatabaseMissing('users', ['employee_student_id' => '2024-1234']);
     }
 
     public function test_faculty_record_is_ignored_for_non_faculty_accounts(): void
@@ -173,6 +174,7 @@ class UserManagementTest extends TestCase
         $response = $this->actingAs($this->admin)->post(route('users.store'), $this->accountData([
             'email' => $existing->email,
             'employee_student_id' => $existing->employee_student_id,
+            'role' => 'admin',
         ]));
 
         $response->assertSessionHasErrors(['email', 'employee_student_id']);
@@ -325,5 +327,21 @@ class UserManagementTest extends TestCase
 
         $this->actingAs($this->admin)->get(route('users.create'))->assertOk()->assertSee('Linked Faculty Record');
         $this->actingAs($this->admin)->get(route('users.edit', $user))->assertOk()->assertSee('Reset Password');
+    }
+
+    public function test_a_students_email_is_their_student_id_when_edited_too(): void
+    {
+        $student = User::factory()->student()->create(['employee_student_id' => '2401361']);
+
+        $this->actingAs($this->admin)
+            ->put(route('users.update', $student), $this->accountData(['employee_student_id' => '2401399', 'email' => 'anything@example.com']))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('2401399@lnu.edu.ph', $student->fresh()->email);
+
+        $this->actingAs($this->admin)
+            ->get(route('users.edit', $student))
+            ->assertSee('data-student-email="lnu.edu.ph"', false)
+            ->assertSee('data-new-account="false"', false);
     }
 }

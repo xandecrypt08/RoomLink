@@ -18,6 +18,7 @@ class Faculty extends Model
         'middle_name',
         'last_name',
         'email',
+        'contact_number',
         'department',
         'department_id',
     ];
@@ -69,9 +70,10 @@ class Faculty extends Model
 
     /**
      * The account details that follow this record: the Faculty page is where
-     * a faculty member's name, employee number, email and department are kept.
+     * a faculty member's name, employee number, email, contact number and
+     * department are kept.
      *
-     * @return array{first_name: string, middle_name: string|null, last_name: string, employee_student_id: string, department: string|null, email?: string}
+     * @return array{first_name: string, middle_name: string|null, last_name: string, employee_student_id: string, contact_number: string|null, department: string|null, email?: string}
      */
     public function accountDetails(): array
     {
@@ -80,6 +82,7 @@ class Faculty extends Model
             'middle_name' => $this->middle_name,
             'last_name' => $this->last_name,
             'employee_student_id' => $this->employee_id,
+            'contact_number' => $this->contact_number,
             'department' => $this->department,
         ];
 

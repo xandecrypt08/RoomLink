@@ -78,8 +78,9 @@ class ProfileController extends Controller
         DB::transaction(function () use ($user, $details, $faculty): void {
             $user->update($details);
 
-            if ($faculty !== null && isset($details['email'])) {
-                $faculty->update(['email' => $details['email']]);
+            // The faculty record keeps its own copy of these, and they follow it.
+            if ($faculty !== null) {
+                $faculty->update(array_intersect_key($details, array_flip(['email', 'contact_number'])));
             }
         });
 

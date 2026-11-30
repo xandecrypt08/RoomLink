@@ -4,6 +4,8 @@
 
 @section('content')
 
+<div data-record-page>
+
 <div class="page-header">
 
     <div>
@@ -18,12 +20,28 @@
 
     </div>
 
-    <a
-        href="{{ route('users.create', ['role' => $role]) }}"
-        class="btn-primary"
-    >
-        + Add {{ \App\Models\User::ROLES[$role] }}
-    </a>
+    <div class="page-header-actions">
+
+        @if($role === 'student')
+            <button
+                type="button"
+                class="btn btn-secondary"
+                data-open="students"
+                data-title="Import Students"
+                @if(request()->boolean('import')) data-open-now @endif
+            >
+                Import Students
+            </button>
+        @endif
+
+        <a
+            href="{{ route('users.create', ['role' => $role]) }}"
+            class="btn-primary"
+        >
+            + Add {{ \App\Models\User::ROLES[$role] }}
+        </a>
+
+    </div>
 
 </div>
 
@@ -265,4 +283,38 @@
 
 </div>
 
+@if($role === 'student')
+
+    <x-record-dialog kind="students" :store-url="route('users.import.preview')" submit="Find Students" :upload="true">
+        <div class="form-group">
+            <label for="student_document">Class or enrolment list <span class="required">*</span></label>
+            <input type="file" id="student_document" name="document" accept=".pdf,.xlsx,.csv,.docx,.txt,.jpg,.jpeg,.png,.webp,application/pdf,image/*" required>
+            <span class="form-help">
+                PDF, Excel (.xlsx or .csv), Word (.docx), or a photo. Up to 25 MB. Each row needs a student ID and a name.
+                You review every student before any account is made.
+            </span>
+        </div>
+        <div class="form-group">
+            <label for="student_department">Department or program</label>
+            <input type="text" id="student_department" name="department" maxlength="150" placeholder="e.g. BSIT">
+            <span class="form-help">Optional, given to every student in this list.</span>
+        </div>
+        <p class="form-help">
+            Each student's email will be their student ID, for example 2401361{{ '@'.\App\Models\User::STUDENT_EMAIL_DOMAIN }}.
+        </p>
+    </x-record-dialog>
+
+    @if($errors->any())
+        <script type="application/json" data-old-input>@json(session()->getOldInput())</script>
+    @endif
+
+@endif
+
+</div>
+
 @endsection
+
+
+@push('scripts')
+<script src="{{ \App\Support\Asset::url('js/record-dialogs.js') }}"></script>
+@endpush

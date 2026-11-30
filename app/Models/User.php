@@ -37,6 +37,12 @@ class User extends Authenticatable
     ];
 
     /**
+     * Students sign in with their student ID at this domain, for example
+     * 2401361@lnu.edu.ph.
+     */
+    public const STUDENT_EMAIL_DOMAIN = 'lnu.edu.ph';
+
+    /**
      * Names of the three User Accounts pages, keyed by role.
      *
      * @var array<string, string>
@@ -135,6 +141,14 @@ class User extends Authenticatable
     public function isStudent(): bool
     {
         return $this->role === 'student';
+    }
+
+    /**
+     * A student's email address: their student ID at the university domain.
+     */
+    public static function studentEmail(string $studentId): string
+    {
+        return mb_strtolower(trim($studentId)).'@'.self::STUDENT_EMAIL_DOMAIN;
     }
 
     /**

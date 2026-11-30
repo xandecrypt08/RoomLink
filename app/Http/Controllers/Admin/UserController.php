@@ -64,6 +64,8 @@ class UserController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $this->useStudentEmail($request);
+
         $validated = $this->withFacultyDetails($request->validate([
             ...$this->accountRules(),
             'password' => ['required', 'confirmed', Password::min(8)],
@@ -93,6 +95,8 @@ class UserController extends Controller
 
     public function update(Request $request, User $user): RedirectResponse
     {
+        $this->useStudentEmail($request);
+
         $validator = validator($request->all(), $this->accountRules($user));
 
         $validator->after(function (Validator $validator) use ($request, $user): void {
@@ -148,6 +152,17 @@ class UserController extends Controller
         return redirect()
             ->route('users.index', ['role' => $user->role])
             ->with('success', "Account for {$user->full_name} has been {$status}.");
+    }
+
+    /**
+     * A student's email is always their student ID at the university's domain,
+     * whatever was typed.
+     */
+    private function useStudentEmail(Request $request): void
+    {
+        if ($request->input('role') === 'student' && filled($request->input('employee_student_id'))) {
+            $request->merge(['email' => User::studentEmail((string) $request->input('employee_student_id'))]);
+        }
     }
 
     /**

@@ -138,6 +138,17 @@ class FacultyLocatorTest extends TestCase
      *
      * @param  array<string, mixed>  $scheduleAttributes
      */
+    public function test_students_see_a_faculty_members_contact_number(): void
+    {
+        $faculty = Faculty::factory()->create(['first_name' => 'Maria', 'last_name' => 'Santos', 'contact_number' => '0917 123 4567']);
+        $this->startScheduledClass($faculty, Room::factory()->create());
+
+        $this->actingAs(User::factory()->student()->create())
+            ->get(route('faculty-locator.index'))
+            ->assertSeeInOrder(['Maria Santos', '0917 123 4567'])
+            ->assertSee('href="tel:09171234567"', false);
+    }
+
     private function startScheduledClass(Faculty $faculty, Room $room, array $scheduleAttributes = []): RoomSession
     {
         $schedule = ClassSession::factory()->for($faculty)->create(['room_id' => $room->id, ...$scheduleAttributes]);

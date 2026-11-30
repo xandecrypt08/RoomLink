@@ -16,6 +16,20 @@ use Illuminate\View\View;
 class FacultyController extends Controller
 {
     /**
+     * The same phone number check as My Profile.
+     *
+     * @var list<string>
+     */
+    private const CONTACT_NUMBER_RULE = ['nullable', 'string', 'max:30', 'regex:/^\+?[0-9][0-9 ()\-]{5,}$/'];
+
+    /**
+     * @var array<string, string>
+     */
+    private const CONTACT_NUMBER_MESSAGE = [
+        'contact_number.regex' => 'Enter a phone number using digits, for example 0917 123 4567 or +63 917 123 4567.',
+    ];
+
+    /**
      * Every faculty member, listed by college, group and unit, with those
      * not in a unit yet last. The list is searched on the page.
      */
@@ -60,8 +74,9 @@ class FacultyController extends Controller
             'middle_name' => 'nullable|string|max:100',
             'last_name' => 'required|string|max:100',
             'email' => 'nullable|email|max:150|unique:faculties,email',
+            'contact_number' => self::CONTACT_NUMBER_RULE,
             'department_id' => 'nullable|integer|exists:departments,id',
-        ]);
+        ], self::CONTACT_NUMBER_MESSAGE);
 
         $this->rejectTakenAccountDetails($validated, $this->accountToLink($validated['employee_id']));
 
@@ -111,8 +126,9 @@ class FacultyController extends Controller
                 'max:150',
                 'unique:faculties,email,'.$faculty->id,
             ],
+            'contact_number' => self::CONTACT_NUMBER_RULE,
             'department_id' => 'nullable|integer|exists:departments,id',
-        ]);
+        ], self::CONTACT_NUMBER_MESSAGE);
 
         $this->rejectTakenAccountDetails($validated, $faculty->user_id ?? $this->accountToLink($validated['employee_id']));
 

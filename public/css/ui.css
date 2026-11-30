@@ -3069,3 +3069,18 @@ textarea:is([readonly], :disabled):focus {
     border-color: #c9d0d5;
     box-shadow: none;
 }
+
+/* A faculty member's contact number in the Faculty Locator. */
+.locator-contact {
+    display: inline-block;
+    margin-top: 2px;
+    color: var(--brand);
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.locator-contact:hover,
+.locator-contact:focus-visible {
+    text-decoration: underline;
+}
