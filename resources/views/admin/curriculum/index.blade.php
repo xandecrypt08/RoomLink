@@ -204,7 +204,22 @@
                             </td>
                         </tr>
 
+                        @php($previousTerm = false)
+
                         @forelse($group['subjects'] as $subject)
+
+                            @php($link = $group['program'] ? $subject->programs->firstWhere('id', $group['program']->id)?->pivot : null)
+
+                            {{-- Year level and semester headings, as in a prospectus. --}}
+                            @if($group['program'])
+                                @php($term = \App\Models\Subject::termLabel($link?->year_level, $link?->semester) ?? 'Year level not set')
+                                @if($term !== $previousTerm)
+                                    <tr class="subject-term-heading" data-term-heading>
+                                        <th colspan="5" scope="rowgroup">{{ $term }}</th>
+                                    </tr>
+                                    @php($previousTerm = $term)
+                                @endif
+                            @endif
 
                             <tr
                                 data-subject="{{ $subject->id }}"
@@ -229,7 +244,7 @@
                                 </td>
                                 <td>
                                     <div class="table-actions">
-                                        <button type="button" class="action-edit" data-open="subject" data-title="Edit Subject" data-record="{{ $subject->id }}" data-values="{{ json_encode([...$subject->only(['subject_code', 'subject_name', 'description']), 'programs' => $subject->programs->pluck('id')->all()]) }}">Edit</button>
+                                        <button type="button" class="action-edit" data-open="subject" data-title="Edit Subject" data-record="{{ $subject->id }}" data-values="{{ json_encode([...$subject->only(['subject_code', 'subject_name', 'description']), 'programs' => $subject->programs->pluck('id')->all(), 'year_level' => $link?->year_level, 'semester' => $link?->semester, 'term_program' => $group['program']?->id]) }}">Edit</button>
 
                                         <form method="POST" action="{{ route('subjects.destroy', $subject) }}" onsubmit="return confirm('Delete this subject from every program?');">
                                             @csrf
@@ -317,6 +332,28 @@
         <input type="text" id="subject_name" name="subject_name" maxlength="150" required>
     </div>
     @include('admin.curriculum.partials.program-checkboxes')
+    <input type="hidden" name="term_program" value="">
+    <div class="form-row">
+        <div class="form-group">
+            <label for="subject_year_level">Year Level</label>
+            <select id="subject_year_level" name="year_level">
+                <option value="">Not set</option>
+                @foreach(\App\Models\Subject::YEAR_LEVELS as $value => $label)
+                    <option value="{{ $value }}">{{ $label }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="subject_semester">Semester</label>
+            <select id="subject_semester" name="semester">
+                <option value="">Not set</option>
+                @foreach(\App\Models\Subject::SEMESTERS as $value => $label)
+                    <option value="{{ $value }}">{{ $label }}</option>
+                @endforeach
+            </select>
+        </div>
+    </div>
+    <span class="form-help">Where it sits in the prospectus of the ticked programs.</span>
     <div class="form-group">
         <label for="subject_description">Description</label>
         <textarea id="subject_description" name="description" rows="2" maxlength="500"></textarea>

@@ -5,6 +5,8 @@
 @section('content')
 
 @php
+    // Quoted readings ("lV", "{T-409") in a font where l, I and 1 look different.
+    $explain = fn (string $message): string => preg_replace('/“(.*?)”/u', '“<code class="import-char">$1</code>”', e($message));
     $newCount = $rows->whereNull('existing')->count();
     $existingCount = $rows->count() - $newCount;
 @endphp
@@ -16,7 +18,7 @@
         <h1>Review Subjects</h1>
         <p>
             Found {{ $rows->count() }} subject{{ $rows->count() !== 1 ? 's' : '' }} in {{ $fileName }}{{ $pages > 1 ? " ({$pages} pages)" : '' }}.
-            Check the codes and titles, untick anything that isn't a subject, then import.
+            Check the codes, titles, year levels and semesters, untick anything that isn't a subject, then import.
         </p>
     </div>
 
@@ -39,6 +41,26 @@
     <div class="alert alert-warning">
         Some of this document was read from pictures, so a letter or digit may be misread.
         Compare the codes and titles with the document before importing.
+    </div>
+@endif
+
+
+@if($notes !== [])
+    <div class="alert alert-warning import-checks" data-import-checks>
+        <strong data-checks-count>{{ count($notes) }} {{ Str::plural('row', count($notes)) }} may have been read wrong.</strong>
+        Everything else read cleanly. Click a row to go to it; each is highlighted with what to check.
+        <ul>
+            @foreach($notes as $index => $rowNotes)
+                <li data-check-link="{{ $index }}">
+                    <a href="#import-row-{{ $index }}">{{ $rows[$index]['code'] ?: 'Row '.($index + 1) }}</a>:
+                    {!! $explain($rowNotes[0]['message']) !!}@if(count($rowNotes) > 1) (and {{ count($rowNotes) - 1 }} more)@endif
+                </li>
+            @endforeach
+        </ul>
+    </div>
+@elseif($usedOcr)
+    <div class="alert alert-success">
+        Nothing looked misread. Spelling in the titles is worth a glance, since OCR can't tell a misspelt word.
     </div>
 @endif
 
@@ -82,6 +104,8 @@
                     <col class="import-col-check">
                     <col class="import-col-code">
                     <col>
+                    <col class="import-col-term">
+                    <col class="import-col-term">
                     <col class="import-col-status">
                 </colgroup>
 
@@ -90,6 +114,8 @@
                         <th class="import-check-cell">Import</th>
                         <th>Course No.</th>
                         <th>Descriptive Title</th>
+                        <th>Year Level</th>
+                        <th>Semester</th>
                         <th>Status</th>
                     </tr>
                 </thead>
@@ -98,7 +124,10 @@
 
                     @foreach($rows as $index => $row)
 
-                        <tr>
+                        @php($rowNotes = $notes[$index] ?? [])
+                        @php($flagged = array_unique(array_column($rowNotes, 'field')))
+
+                        <tr id="import-row-{{ $index }}" @class(['import-flagged' => $rowNotes !== []]) data-import-row="{{ $index }}">
 
                             <td class="import-check-cell">
                                 <input
@@ -117,9 +146,13 @@
                                     name="rows[{{ $index }}][code]"
                                     value="{{ $row['code'] }}"
                                     maxlength="50"
-                                    class="import-input import-code"
+                                    @class(['import-input', 'import-code', 'import-input-flagged' => in_array('code', $flagged, true)])
                                     aria-label="Course No."
+                                    data-field="code"
                                 >
+                                @if(! empty($row['read_as']))
+                                    <input type="hidden" name="rows[{{ $index }}][read_as]" value="{{ $row['read_as'] }}">
+                                @endif
                             </td>
 
                             <td>
@@ -128,10 +161,29 @@
                                     name="rows[{{ $index }}][title]"
                                     value="{{ $row['existing']?->subject_name ?? $row['title'] }}"
                                     maxlength="150"
-                                    class="import-input"
+                                    @class(['import-input', 'import-input-flagged' => in_array('title', $flagged, true)])
                                     aria-label="Descriptive Title"
+                                    data-field="title"
                                     @if($row['existing']) readonly title="Already in RoomLink; edit it from Subjects." @endif
                                 >
+                            </td>
+
+                            <td>
+                                <select name="rows[{{ $index }}][year_level]" @class(['import-input', 'import-input-flagged' => in_array('year', $flagged, true)]) data-field="year" aria-label="Year level of {{ $row['code'] }}">
+                                    <option value="">Not set</option>
+                                    @foreach(\App\Models\Subject::YEAR_LEVELS as $value => $label)
+                                        <option value="{{ $value }}" @selected(($row['year_level'] ?? null) === $value)>{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </td>
+
+                            <td>
+                                <select name="rows[{{ $index }}][semester]" @class(['import-input', 'import-input-flagged' => in_array('year', $flagged, true)]) data-field="year" aria-label="Semester of {{ $row['code'] }}">
+                                    <option value="">Not set</option>
+                                    @foreach(\App\Models\Subject::SEMESTERS as $value => $label)
+                                        <option value="{{ $value }}" @selected(($row['semester'] ?? null) === $value)>{{ $label }}</option>
+                                    @endforeach
+                                </select>
                             </td>
 
                             <td class="nowrap">
@@ -144,6 +196,30 @@
                             </td>
 
                         </tr>
+
+                        @if($rowNotes !== [])
+                            <tr class="import-note" data-note-for="{{ $index }}">
+                                <td></td>
+                                <td colspan="5">
+                                    <ul>
+                                        @foreach($rowNotes as $note)
+                                            <li data-note-field="{{ $note['field'] }}">
+                                                <span>{!! $explain($note['message']) !!}</span>
+                                                @if(isset($note['find']))
+                                                    <button type="button" class="action-view" data-fix-find="{{ $note['find'] }}" data-fix-replace="{{ $note['replace'] }}">
+                                                        @if($note['replace'] === '')
+                                                            Remove <code class="import-char">{{ $note['find'] }}</code>
+                                                        @else
+                                                            Use <code class="import-char">{{ $note['replace'] }}</code>
+                                                        @endif
+                                                    </button>
+                                                @endif
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                </td>
+                            </tr>
+                        @endif
 
                     @endforeach
 
@@ -181,6 +257,65 @@
     (function () {
         var selectAll = document.querySelector('[data-select-all]');
         var checks = document.querySelectorAll('[data-row-check]');
+
+        /* Rows that may have been read wrong: a note goes quiet once its field is changed. */
+        var summary = document.querySelector('[data-import-checks]');
+
+        function refreshSummary() {
+            if (!summary) {
+                return;
+            }
+
+            var open = document.querySelectorAll('[data-note-for]:not(.is-resolved)').length;
+
+            summary.querySelector('[data-checks-count]').textContent = open === 0
+                ? 'All flagged rows have been looked at.'
+                : open + ' row' + (open === 1 ? '' : 's') + ' may have been read wrong.';
+            summary.classList.toggle('is-done', open === 0);
+        }
+
+        document.querySelectorAll('[data-note-for]').forEach(function (noteRow) {
+            var index = noteRow.dataset.noteFor;
+            var row = document.querySelector('[data-import-row="' + index + '"]');
+            var link = document.querySelector('[data-check-link="' + index + '"]');
+
+            function resolve(field) {
+                noteRow.querySelectorAll('[data-note-field="' + field + '"]').forEach(function (item) { item.classList.add('is-resolved'); });
+                row.querySelectorAll('[data-field="' + field + '"]').forEach(function (input) { input.classList.remove('import-input-flagged'); });
+
+                if (!noteRow.querySelector('[data-note-field]:not(.is-resolved)')) {
+                    noteRow.classList.add('is-resolved');
+                    row.classList.remove('import-flagged');
+
+                    if (link) {
+                        link.classList.add('is-resolved');
+                    }
+                }
+
+                refreshSummary();
+            }
+
+            row.querySelectorAll('[data-field]').forEach(function (input) {
+                input.addEventListener('change', function () { resolve(input.dataset.field); });
+            });
+
+            // Unticking a row (it isn't a subject) settles it too.
+            row.querySelector('[data-row-check]').addEventListener('change', function (event) {
+                if (!event.target.checked) {
+                    ['code', 'title', 'year'].forEach(resolve);
+                }
+            });
+
+            noteRow.querySelectorAll('[data-fix-find]').forEach(function (button) {
+                button.addEventListener('click', function () {
+                    var title = row.querySelector('[data-field="title"]');
+
+                    title.value = title.value.split(button.dataset.fixFind).join(button.dataset.fixReplace).replace(/\s{2,}/g, ' ').replace(/^[\s\-–—]+/, '').trim();
+                    title.dispatchEvent(new Event('change'));
+                    button.remove();
+                });
+            });
+        });
 
         if (!selectAll) {
             return;

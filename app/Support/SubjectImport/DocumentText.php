@@ -97,6 +97,22 @@ class DocumentText
             $text = $this->pageText($page);
 
             if (preg_match_all('/\pL/u', $text) >= self::MIN_PAGE_LETTERS) {
+                // A scan with the scanner's own text layer: that layer often
+                // splits table rows apart, so the picture is read as well and
+                // its rows come first; the layer fills in anything OCR missed.
+                if ($this->hasPageSizedScan($page)) {
+                    foreach ($this->pageImages($page) as $image) {
+                        try {
+                            $parts[] = $this->fromImage($image);
+                            $usedOcr = true;
+                        } catch (RuntimeException) {
+                            // Without Tesseract the text layer alone is used.
+                        } finally {
+                            @unlink($image);
+                        }
+                    }
+                }
+
                 $parts[] = $text;
 
                 continue;
@@ -136,6 +152,29 @@ class DocumentText
         } catch (Throwable) {
             return '';
         }
+    }
+
+    /**
+     * Whether the page is a scanned picture of the whole page (at least
+     * 1200 pixels each way), not a page of text with a logo on it.
+     */
+    private function hasPageSizedScan(Page $page): bool
+    {
+        try {
+            $objects = $page->getXObjects();
+        } catch (Throwable) {
+            return false;
+        }
+
+        foreach ($objects as $object) {
+            $details = $object instanceof Image ? $object->getDetails() : [];
+
+            if ((int) ($details['Width'] ?? 0) >= 1200 && (int) ($details['Height'] ?? 0) >= 1200) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
