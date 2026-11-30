@@ -2875,7 +2875,8 @@ summary:focus-visible {
 .timetable {
     display: grid;
     grid-template-columns: 62px repeat(var(--days), minmax(96px, 1fr));
-    grid-template-rows: auto repeat(var(--rows), 5px);
+    /* 84px an hour: an hour-long class shows its code, time, room and teacher. */
+    grid-template-rows: auto repeat(var(--rows), 7px);
     overflow-x: auto;
 }
 
@@ -2929,6 +2930,42 @@ summary:focus-visible {
 
 .timetable-class-day {
     display: none;
+}
+
+.timetable-class-where {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+
+.timetable-meta {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.timetable-meta .icon {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    color: var(--brand);
+}
+
+/* A class under an hour: room and teacher share a line. */
+.timetable-class.is-short {
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+
+.timetable-class.is-short .timetable-class-where {
+    flex-direction: row;
+    gap: 8px;
 }
 
 @media screen and (max-width: 760px) {
@@ -3235,4 +3272,17 @@ tr.import-note.is-resolved {
     font-weight: 500;
     letter-spacing: 0;
     text-transform: none;
+}
+
+/* Read out by screen readers, not shown. */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
 }

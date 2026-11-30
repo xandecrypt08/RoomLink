@@ -10,7 +10,8 @@
     $days = collect(\App\Models\ClassSession::DAY_NAMES)
         ->reject(fn ($name, $code) => $code === 'Su' && $classes->where('day', 'Su')->isEmpty());
 
-    // Whole hours around the classes, at least 7 AM to 7 PM. One grid row is five minutes.
+    // Whole hours around the classes, at least 7 AM to 7 PM. One grid row is five
+    // minutes, tall enough that an hour-long class shows its room and teacher.
     $from = min(7, intdiv($classes->min(fn ($class) => $minutes($class->start_time)) ?? 420, 60));
     $to = max(19, (int) ceil(($classes->max(fn ($class) => $minutes($class->end_time)) ?? 1140) / 60));
     $row = fn (int $minute): int => (int) round(($minute - $from * 60) / 5) + 2;
@@ -30,10 +31,12 @@
     @endfor
 
     @foreach($classes as $class)
+        @php($length = $minutes($class->end_time) - $minutes($class->start_time))
         <article
-            class="timetable-class"
+            @class(['timetable-class', 'is-short' => $length < 60])
             style="grid-column: {{ $columns[$class->day] }}; grid-row: {{ $row($minutes($class->start_time)) }} / {{ max($row($minutes($class->end_time)), $row($minutes($class->start_time)) + 3) }}"
-            title="{{ $class->subject?->subject_name }}"
+            title="{{ collect([$class->subject?->subject_code.' '.$class->subject?->subject_name, $hide !== 'room' ? 'Room: '.$class->room?->room_name : null, $hide !== 'faculty' ? 'Teacher: '.$class->faculty?->full_name : null])->filter()->implode("
+") }}"
         >
             <span class="timetable-class-day">{{ $class->day_name }}</span>
             <strong>{{ $class->subject?->subject_code }}</strong>
@@ -41,12 +44,14 @@
             @if($hide !== 'section')
                 <span>{{ $class->section?->section_name }}</span>
             @endif
-            @if($hide !== 'room')
-                <span>{{ $class->room?->room_name }}</span>
-            @endif
-            @if($hide !== 'faculty')
-                <span>{{ $class->faculty?->full_name }}</span>
-            @endif
+            <span class="timetable-class-where">
+                @if($hide !== 'room' && $class->room)
+                    <span class="timetable-meta"><x-icon name="door" /><span class="visually-hidden">Room:</span> {{ $class->room->room_name }}</span>
+                @endif
+                @if($hide !== 'faculty' && $class->faculty)
+                    <span class="timetable-meta"><x-icon name="user" /><span class="visually-hidden">Teacher:</span> {{ $class->faculty->full_name }}</span>
+                @endif
+            </span>
         </article>
     @endforeach
 
