@@ -291,7 +291,10 @@ class SubjectImportTest extends TestCase
                 'programs' => [$this->bsit->id],
             ])
             ->assertOk()
-            ->assertSeeInOrder(['Year Level', 'Semester', 'IT-112', '<option value="2" selected>Second Year</option>', '<option value="2" selected>Second Semester</option>'], false);
+            // Grouped like the prospectus: the heading holds the year and semester.
+            ->assertSeeInOrder(['<option value="2" selected>Second Year</option>', '<option value="2" selected>Second Semester</option>', '1 subject', 'IT-112'], false)
+            ->assertSee('name="rows[0][year_level]" value="2"', false)
+            ->assertSee('name="rows[0][semester]" value="2"', false);
 
         $this->actingAs($this->admin)
             ->post(route('subjects.import.store'), [
@@ -375,5 +378,29 @@ class SubjectImportTest extends TestCase
             ->assertOk()
             ->assertDontSee('data-checks-count>', false)
             ->assertDontSee('data-note-for="', false);
+    }
+
+    public function test_the_review_groups_subjects_by_year_and_semester_in_document_order(): void
+    {
+        $text = 'First Year FIRST SEMESTER
+IT-101	Introduction to IT	3
+IT-102	Accounting Principle	3
+'
+            .'First Year SECOND SEMESTER
+IT-104	Discrete Mathematics	3
+';
+
+        $this->actingAs($this->admin)
+            ->post(route('subjects.import.preview'), [
+                'document' => UploadedFile::fake()->createWithContent('prospectus.txt', 'IT-099	Orientation Program	1
+'.$text),
+                'programs' => [$this->bsit->id],
+            ])
+            ->assertOk()
+            ->assertSeeInOrder([
+                '<option value="1" selected>First Semester</option>', '2 subjects', 'IT-101', 'IT-102',
+                '<option value="2" selected>Second Semester</option>', '1 subject', 'IT-104',
+                'Year level not set', 'IT-099',
+            ], false);
     }
 }
