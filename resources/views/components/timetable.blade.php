@@ -46,10 +46,10 @@
             @endif
             <span class="timetable-class-where">
                 @if($hide !== 'room' && $class->room)
-                    <span class="timetable-meta"><x-icon name="door" /><span class="visually-hidden">Room:</span> {{ $class->room->room_name }}</span>
+                    <span class="timetable-meta"><span class="visually-hidden">Room:</span> {{ $class->room->room_name }}</span>
                 @endif
                 @if($hide !== 'faculty' && $class->faculty)
-                    <span class="timetable-meta"><x-icon name="user" /><span class="visually-hidden">Teacher:</span> {{ $class->faculty->full_name }}</span>
+                    <span class="timetable-meta"><span class="visually-hidden">Teacher:</span> {{ $class->faculty->full_name }}</span>
                 @endif
             </span>
         </article>
