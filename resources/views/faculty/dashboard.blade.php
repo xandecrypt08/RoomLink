@@ -282,6 +282,13 @@
                 {{ $todaySchedules->count() }} class{{ $todaySchedules->count() != 1 ? 'es' : '' }} on {{ now()->format('l') }}
             </span>
         </div>
+
+        {{-- Cancel the whole day, while at least one class hasn't been held or marked. --}}
+        @if($todaySchedules->contains(fn ($schedule) => $todaysSessionStatuses->get($schedule->id, collect())->every(fn ($status) => $status === 'active')))
+            <a href="{{ route('faculty.cancel-today.create') }}" class="btn btn-delete">
+                Cancel Today's Classes
+            </a>
+        @endif
     </div>
 
     @if($todaySchedules->isEmpty())

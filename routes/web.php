@@ -23,6 +23,7 @@ use App\Http\Controllers\Admin\SubjectController;
 use App\Http\Controllers\Admin\SubjectImportController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Faculty\CancelTodayController;
 use App\Http\Controllers\Faculty\ClassNotHeldController;
 use App\Http\Controllers\Faculty\ClassroomSessionController;
 use App\Http\Controllers\Faculty\ClassroomTransferController;
@@ -329,6 +330,13 @@ Route::middleware(['auth', 'faculty'])->prefix('faculty')->group(function () {
 
     Route::post('/schedules/{classSession}/not-held', [ClassNotHeldController::class, 'store'])
         ->name('faculty.not-held.store');
+
+    /* Cancel all of today's classes at once (marked not held, with one reason) */
+    Route::get('/schedules/cancel-today', [CancelTodayController::class, 'create'])
+        ->name('faculty.cancel-today.create');
+
+    Route::post('/schedules/cancel-today', [CancelTodayController::class, 'store'])
+        ->name('faculty.cancel-today.store');
 });
 
 Route::middleware(['auth', 'student'])->prefix('student')->group(function () {
