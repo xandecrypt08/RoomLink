@@ -82,16 +82,8 @@
         dialog.querySelector('[data-new-section]').hidden = name === '' || Object.prototype.hasOwnProperty.call(sections, name);
     }
 
-    function syncFaculty() {
-        var box = dialog.querySelector('[data-new-faculty]');
-
-        box.hidden = field('faculty_id').value !== 'new';
-        box.querySelectorAll('input').forEach(function (input) { input.disabled = box.hidden; });
-    }
-
     field('subject_code').addEventListener('input', syncSubject);
     field('section_name').addEventListener('input', syncSection);
-    field('faculty_id').addEventListener('change', syncFaculty);
 
     // A class being edited is on one day, so ticking another moves it.
     days.forEach(function (box) {
@@ -108,7 +100,6 @@
         field('subject_name').readOnly = false;
         syncSubject();
         syncSection();
-        syncFaculty();
         dialog.querySelector('[data-add-only]').hidden = editing;
         dialog.querySelector('[data-days-help]').hidden = editing;
     });

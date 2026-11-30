@@ -2066,13 +2066,6 @@ span.profile-photo-large {
     outline-offset: 2px;
 }
 
-.new-record {
-    margin-top: 12px;
-    padding: 14px;
-    border-radius: 10px;
-    background: var(--brand-soft);
-}
-
 .session-sections > summary {
     cursor: pointer;
     color: var(--ink);

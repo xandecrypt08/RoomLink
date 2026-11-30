@@ -50,19 +50,13 @@ class ClassSessionPageTest extends TestCase
     public function test_one_form_saves_a_class_on_several_days_and_creates_what_is_new(): void
     {
         $this->actingAs($this->admin)
-            ->post(route('schedules.store'), $this->payload([
-                'faculty_id' => 'new',
-                'faculty_employee_id' => '250702',
-                'faculty_first_name' => 'Janine',
-                'faculty_last_name' => 'Memoracion',
-            ]))
+            ->post(route('schedules.store'), $this->payload())
             ->assertRedirect(route('schedules.index'))
             ->assertSessionHas('success', '2 class sessions created successfully.');
 
         $this->assertEqualsCanonicalizing(['M', 'Th'], ClassSession::pluck('day')->all());
         $this->assertSame('IT-109', Subject::sole()->subject_code);
         $this->assertSame('AI21', Section::sole()->section_name);
-        $this->assertSame('250702', Faculty::sole()->employee_id);
     }
 
     public function test_existing_subjects_and_sections_are_reused_however_they_are_typed(): void
@@ -96,16 +90,11 @@ class ClassSessionPageTest extends TestCase
         $this->actingAs($this->admin)
             ->post(route('schedules.store'), $this->payload([
                 'room_id' => $existing->room_id,
-                'faculty_id' => 'new',
-                'faculty_employee_id' => '250702',
-                'faculty_first_name' => 'Janine',
-                'faculty_last_name' => 'Memoracion',
             ]))
             ->assertSessionHasErrors('room_id');
 
         $this->assertStringStartsWith('Thursday: This room is already booked', session('errors')->first('room_id'));
         $this->assertSame(1, ClassSession::count());
-        $this->assertDatabaseMissing('faculties', ['employee_id' => '250702']);
         $this->assertDatabaseMissing('sections', ['section_name' => 'AI21']);
     }
 
@@ -182,6 +171,27 @@ class ClassSessionPageTest extends TestCase
      * @param  array<string, mixed>  $overrides
      * @return array<string, mixed>
      */
+    public function test_faculty_members_are_not_added_from_the_class_form(): void
+    {
+        $this->actingAs($this->admin)
+            ->get(route('schedules.index'))
+            ->assertDontSee('+ New faculty member')
+            ->assertDontSee('name="faculty_employee_id"', false)
+            ->assertSee('Add them on the Faculty page');
+
+        $this->actingAs($this->admin)
+            ->post(route('schedules.store'), $this->payload([
+                'faculty_id' => 'new',
+                'faculty_employee_id' => '250702',
+                'faculty_first_name' => 'Janine',
+                'faculty_last_name' => 'Memoracion',
+            ]))
+            ->assertSessionHasErrors('faculty_id');
+
+        $this->assertDatabaseMissing('faculties', ['employee_id' => '250702']);
+        $this->assertSame(0, ClassSession::count());
+    }
+
     private function payload(array $overrides = []): array
     {
         return [

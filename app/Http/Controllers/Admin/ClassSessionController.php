@@ -25,8 +25,8 @@ use Illuminate\View\View;
  * Class Sessions on one page, with its sections and the teaching-load import.
  *
  * One form saves a class on several days at once. The subject and section are
- * typed in and created when new, and a new faculty member can be added in the
- * same form.
+ * typed in and created when new. Faculty members are added on the Faculty
+ * page, which also makes their login account.
  */
 class ClassSessionController extends Controller
 {
@@ -258,15 +258,9 @@ class ClassSessionController extends Controller
             $request->merge(['days' => [$request->input('day')]]);
         }
 
-        $newFaculty = $request->input('faculty_id') === 'new';
-
         $class = $request->validate([
             'room_id' => ['required', 'exists:rooms,id'],
-            'faculty_id' => ['required', $newFaculty ? 'in:new' : 'exists:faculties,id'],
-            'faculty_employee_id' => [Rule::excludeIf(! $newFaculty), 'required', 'string', 'max:50', 'unique:faculties,employee_id'],
-            'faculty_first_name' => [Rule::excludeIf(! $newFaculty), 'required', 'string', 'max:100'],
-            'faculty_last_name' => [Rule::excludeIf(! $newFaculty), 'required', 'string', 'max:100'],
-            'faculty_email' => [Rule::excludeIf(! $newFaculty), 'nullable', 'email', 'max:150', 'unique:faculties,email'],
+            'faculty_id' => ['required', 'exists:faculties,id'],
             'subject_id' => ['required_without:subject_code', 'nullable', 'exists:subjects,id'],
             'subject_code' => ['required_without:subject_id', 'nullable', 'string', 'max:50'],
             'subject_name' => ['nullable', 'string', 'max:150'],
@@ -285,10 +279,6 @@ class ClassSessionController extends Controller
         ], [
             'room_id' => 'room',
             'faculty_id' => 'faculty member',
-            'faculty_employee_id' => 'employee number',
-            'faculty_first_name' => 'first name',
-            'faculty_last_name' => 'last name',
-            'faculty_email' => 'email',
         ]);
 
         $class['days'] = array_values($class['days']);
@@ -364,20 +354,14 @@ class ClassSessionController extends Controller
     }
 
     /**
-     * The class's own columns, after creating its new subject, section or
-     * faculty member.
+     * The class's own columns, after creating its new subject or section.
      *
      * @param  array<string, mixed>  $class
      * @return array<string, mixed>
      */
     private function withRecords(array $class): array
     {
-        $facultyId = $class['faculty_id'] !== 'new' ? (int) $class['faculty_id'] : Faculty::create([
-            'employee_id' => $class['faculty_employee_id'],
-            'first_name' => $class['faculty_first_name'],
-            'last_name' => $class['faculty_last_name'],
-            'email' => $class['faculty_email'] ?? null,
-        ])->id;
+        $facultyId = (int) $class['faculty_id'];
 
         $subjectId = $class['subject_id'] ?? Subject::create([
             'subject_code' => $class['subject_code'],
