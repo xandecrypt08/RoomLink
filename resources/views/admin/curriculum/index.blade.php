@@ -198,6 +198,7 @@
                                     @if($group['program'])
                                         <div class="table-actions">
                                             <button type="button" class="action-view" data-open="subject" data-title="Add Subject to {{ $group['program']->program_code }}" data-values="{{ json_encode(['programs' => [$group['program']->id]]) }}">+ Subject</button>
+                                            <a href="{{ route('programs.subjects.edit', $group['program']) }}" class="action-edit">Edit subjects</a>
                                         </div>
                                     @endif
                                 </div>

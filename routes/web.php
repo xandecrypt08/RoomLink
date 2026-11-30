@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\FacilityController;
 use App\Http\Controllers\Admin\FacultyController;
 use App\Http\Controllers\Admin\FloorController;
 use App\Http\Controllers\Admin\ProgramController;
+use App\Http\Controllers\Admin\ProgramSubjectController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\RoomController;
 use App\Http\Controllers\Admin\RoomIssueController;
@@ -180,6 +181,13 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->group(function () {
         ->name('subjects.import.store');
 
     Route::resource('subjects', SubjectController::class)->only(['store', 'update', 'destroy']);
+
+    /* A program's subjects edited together, grouped by year and semester. */
+    Route::get('/programs/{program}/subjects', [ProgramSubjectController::class, 'edit'])
+        ->name('programs.subjects.edit');
+
+    Route::put('/programs/{program}/subjects', [ProgramSubjectController::class, 'update'])
+        ->name('programs.subjects.update');
 
     Route::resource('programs', ProgramController::class)->only(['store', 'update', 'destroy']);
 
