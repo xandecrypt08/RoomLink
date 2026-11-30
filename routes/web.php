@@ -23,6 +23,7 @@ use App\Http\Controllers\Admin\SubjectController;
 use App\Http\Controllers\Admin\SubjectImportController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Faculty\CancelAheadController;
 use App\Http\Controllers\Faculty\CancelTodayController;
 use App\Http\Controllers\Faculty\ClassNotHeldController;
 use App\Http\Controllers\Faculty\ClassroomSessionController;
@@ -337,6 +338,16 @@ Route::middleware(['auth', 'faculty'])->prefix('faculty')->group(function () {
 
     Route::post('/schedules/cancel-today', [CancelTodayController::class, 'store'])
         ->name('faculty.cancel-today.store');
+
+    /* Cancel classes on later days ahead of time, and restore them before their day */
+    Route::get('/schedules/cancel-ahead', [CancelAheadController::class, 'index'])
+        ->name('faculty.cancel-ahead.index');
+
+    Route::post('/schedules/cancel-ahead', [CancelAheadController::class, 'store'])
+        ->name('faculty.cancel-ahead.store');
+
+    Route::delete('/cancellations/{roomSession}', [CancelAheadController::class, 'destroy'])
+        ->name('faculty.cancel-ahead.destroy');
 });
 
 Route::middleware(['auth', 'student'])->prefix('student')->group(function () {
