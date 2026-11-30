@@ -23,6 +23,11 @@ return Application::configure(basePath: dirname(__DIR__))
             'student' => StudentMiddleware::class,
         ]);
 
+        // Cloudflare Tunnel runs on this computer and passes visitors on: trust
+        // its "the visitor used HTTPS" headers, from this computer only, so
+        // links and forms use the public https:// address.
+        $middleware->trustProxies(at: ['127.0.0.1', '::1']);
+
         $middleware->web(append: [
             EnsureAccountIsActive::class,
             EnsureAdminUsesComputer::class,
