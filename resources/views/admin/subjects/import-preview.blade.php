@@ -16,7 +16,7 @@
         <h1>Review Subjects</h1>
         <p>
             Found {{ $rows->count() }} subject{{ $rows->count() !== 1 ? 's' : '' }} in {{ $fileName }}{{ $pages > 1 ? " ({$pages} pages)" : '' }}.
-            Check the codes and titles, untick anything that isn't a subject, then import.
+            Check the codes, titles, year levels and semesters, untick anything that isn't a subject, then import.
         </p>
     </div>
 
@@ -82,6 +82,8 @@
                     <col class="import-col-check">
                     <col class="import-col-code">
                     <col>
+                    <col class="import-col-term">
+                    <col class="import-col-term">
                     <col class="import-col-status">
                 </colgroup>
 
@@ -90,6 +92,8 @@
                         <th class="import-check-cell">Import</th>
                         <th>Course No.</th>
                         <th>Descriptive Title</th>
+                        <th>Year Level</th>
+                        <th>Semester</th>
                         <th>Status</th>
                     </tr>
                 </thead>
@@ -132,6 +136,24 @@
                                     aria-label="Descriptive Title"
                                     @if($row['existing']) readonly title="Already in RoomLink; edit it from Subjects." @endif
                                 >
+                            </td>
+
+                            <td>
+                                <select name="rows[{{ $index }}][year_level]" class="import-input" aria-label="Year level of {{ $row['code'] }}">
+                                    <option value="">Not set</option>
+                                    @foreach(\App\Models\Subject::YEAR_LEVELS as $value => $label)
+                                        <option value="{{ $value }}" @selected(($row['year_level'] ?? null) === $value)>{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </td>
+
+                            <td>
+                                <select name="rows[{{ $index }}][semester]" class="import-input" aria-label="Semester of {{ $row['code'] }}">
+                                    <option value="">Not set</option>
+                                    @foreach(\App\Models\Subject::SEMESTERS as $value => $label)
+                                        <option value="{{ $value }}" @selected(($row['semester'] ?? null) === $value)>{{ $label }}</option>
+                                    @endforeach
+                                </select>
                             </td>
 
                             <td class="nowrap">

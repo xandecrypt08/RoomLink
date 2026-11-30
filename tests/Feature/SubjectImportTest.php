@@ -282,4 +282,61 @@ class SubjectImportTest extends TestCase
 
         return new UploadedFile($path, 'prospectus.docx', null, null, true);
     }
+
+    public function test_the_year_level_and_semester_are_found_and_saved_for_each_program(): void
+    {
+        $this->actingAs($this->admin)
+            ->post(route('subjects.import.preview'), [
+                'document' => UploadedFile::fake()->createWithContent('prospectus.txt', "Second Year SECOND SEMESTER\nIT-112\tIntegrative Programming and Technologies\t2\tIT-107\n"),
+                'programs' => [$this->bsit->id],
+            ])
+            ->assertOk()
+            ->assertSeeInOrder(['Year Level', 'Semester', 'IT-112', '<option value="2" selected>Second Year</option>', '<option value="2" selected>Second Semester</option>'], false);
+
+        $this->actingAs($this->admin)
+            ->post(route('subjects.import.store'), [
+                'programs' => [$this->bsit->id, $this->bsed->id],
+                'rows' => [['import' => '1', 'code' => 'IT-112', 'title' => 'Integrative Programming and Technologies', 'year_level' => '2', 'semester' => '2']],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $links = Subject::where('subject_code', 'IT-112')->sole()->programs->map(fn ($program) => [$program->program_code, $program->pivot->year_level, $program->pivot->semester])->sortBy(0)->values()->all();
+        $this->assertSame([['BSED', 2, 2], ['BSIT', 2, 2]], $links);
+    }
+
+    public function test_the_curriculum_lists_a_programs_subjects_by_year_and_semester(): void
+    {
+        $late = Subject::factory()->create(['subject_code' => 'IT-101']);
+        $early = Subject::factory()->create(['subject_code' => 'IT-200']);
+        $unsorted = Subject::factory()->create(['subject_code' => 'IT-050']);
+        $late->programs()->attach($this->bsit, ['year_level' => 2, 'semester' => 1]);
+        $early->programs()->attach($this->bsit, ['year_level' => 1, 'semester' => 2]);
+        $unsorted->programs()->attach($this->bsit);
+
+        $this->actingAs($this->admin)
+            ->get(route('curriculum.index'))
+            ->assertSeeInOrder(['First Year · Second Semester', 'IT-200', 'Second Year · First Semester', 'IT-101', 'Year level not set', 'IT-050']);
+    }
+
+    public function test_editing_a_subject_sets_its_year_for_that_program_only(): void
+    {
+        $subject = Subject::factory()->create(['subject_code' => 'GE-101']);
+        $subject->programs()->attach($this->bsit, ['year_level' => 1, 'semester' => 1]);
+        $subject->programs()->attach($this->bsed, ['year_level' => 2, 'semester' => 2]);
+
+        $this->actingAs($this->admin)
+            ->put(route('subjects.update', $subject), [
+                'subject_code' => 'GE-101',
+                'subject_name' => $subject->subject_name,
+                'programs' => [$this->bsit->id, $this->bsed->id],
+                'term_program' => $this->bsit->id,
+                'year_level' => 3,
+                'semester' => 3,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $links = $subject->fresh()->programs->mapWithKeys(fn ($program) => [$program->program_code => [$program->pivot->year_level, $program->pivot->semester]])->all();
+        $this->assertSame([3, 3], $links['BSIT']);
+        $this->assertSame([2, 2], $links['BSED']);
+    }
 }

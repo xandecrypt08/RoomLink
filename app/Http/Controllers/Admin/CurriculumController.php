@@ -25,10 +25,18 @@ class CurriculumController extends Controller
             ->orderBy('subject_code')
             ->get();
 
-        // The full list, program by program. A shared subject is under each of its programs.
+        // The full list, program by program like a prospectus: by year level and
+        // semester, then code. A shared subject is under each of its programs.
         $subjectGroups = $programs->map(fn (Program $program): array => [
             'program' => $program,
-            'subjects' => $subjects->filter(fn (Subject $subject) => $subject->programs->contains($program))->values(),
+            'subjects' => $subjects
+                ->filter(fn (Subject $subject) => $subject->programs->contains($program))
+                ->sortBy(function (Subject $subject) use ($program): string {
+                    $pivot = $subject->programs->firstWhere('id', $program->id)->pivot;
+
+                    return sprintf('%d-%d-%s', $pivot->year_level ?? 9, $pivot->semester ?? 9, $subject->subject_code);
+                })
+                ->values(),
         ]);
 
         $withoutProgram = $subjects->filter(fn (Subject $subject) => $subject->programs->isEmpty())->values();

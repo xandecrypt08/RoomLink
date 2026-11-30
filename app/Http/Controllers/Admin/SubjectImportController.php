@@ -16,7 +16,8 @@ use RuntimeException;
 
 /**
  * Adds subjects in bulk from a curriculum or prospectus: upload the document,
- * review the Course Nos. and Descriptive Titles found in it, then import.
+ * review the Course Nos., Descriptive Titles, year levels and semesters found
+ * in it, then import.
  *
  * Nothing is saved until the review is confirmed. Codes that already exist
  * are not duplicated; the chosen programs are added to them instead.
@@ -97,6 +98,8 @@ class SubjectImportController extends Controller
             'rows.*.import' => ['nullable', 'boolean'],
             'rows.*.code' => ['required_with:rows.*.import', 'nullable', 'string', 'max:50'],
             'rows.*.title' => ['required_with:rows.*.import', 'nullable', 'string', 'max:150'],
+            'rows.*.year_level' => ['nullable', 'integer', 'in:'.implode(',', array_keys(Subject::YEAR_LEVELS))],
+            'rows.*.semester' => ['nullable', 'integer', 'in:'.implode(',', array_keys(Subject::SEMESTERS))],
         ], [
             'rows.*.code.required_with' => 'Every selected row needs a Course No.',
             'rows.*.title.required_with' => 'Every selected row needs a Descriptive Title.',
@@ -143,7 +146,11 @@ class SubjectImportController extends Controller
                     $updated++;
                 }
 
-                $subject->programs()->syncWithoutDetaching($validated['programs']);
+                // Where it sits in each chosen program's prospectus.
+                $subject->programs()->syncWithoutDetaching(array_fill_keys($validated['programs'], [
+                    'year_level' => filled($row['year_level'] ?? null) ? (int) $row['year_level'] : null,
+                    'semester' => filled($row['semester'] ?? null) ? (int) $row['semester'] : null,
+                ]));
             }
 
             return [$created, $updated];
@@ -167,6 +174,8 @@ class SubjectImportController extends Controller
         $rows = collect($request->input('rows'))->values()->map(fn ($row) => [
             'code' => (string) ($row['code'] ?? ''),
             'title' => (string) ($row['title'] ?? ''),
+            'year_level' => filled($row['year_level'] ?? null) ? (int) $row['year_level'] : null,
+            'semester' => filled($row['semester'] ?? null) ? (int) $row['semester'] : null,
             'import' => ! empty($row['import']),
             'existing' => $existing->get(Subject::normalizeCode((string) ($row['code'] ?? ''))),
         ]);

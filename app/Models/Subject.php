@@ -22,11 +22,38 @@ class Subject extends Model
     }
 
     /**
-     * Programs that take this subject. A GE subject usually belongs to all of them.
+     * Year levels in a prospectus.
+     *
+     * @var array<int, string>
+     */
+    public const YEAR_LEVELS = [1 => 'First Year', 2 => 'Second Year', 3 => 'Third Year', 4 => 'Fourth Year', 5 => 'Fifth Year'];
+
+    /**
+     * Terms of a school year; 3 is the summer term.
+     *
+     * @var array<int, string>
+     */
+    public const SEMESTERS = [1 => 'First Semester', 2 => 'Second Semester', 3 => 'Summer'];
+
+    /**
+     * Programs that take this subject. A GE subject usually belongs to all of
+     * them. Each link says where the subject sits in that program's prospectus.
      */
     public function programs(): BelongsToMany
     {
-        return $this->belongsToMany(Program::class)->withTimestamps();
+        return $this->belongsToMany(Program::class)->withPivot(['year_level', 'semester'])->withTimestamps();
+    }
+
+    /**
+     * "First Year · First Semester", or null when the year isn't set.
+     */
+    public static function termLabel(?int $yearLevel, ?int $semester): ?string
+    {
+        if ($yearLevel === null) {
+            return null;
+        }
+
+        return trim((self::YEAR_LEVELS[$yearLevel] ?? "Year {$yearLevel}").($semester ? ' · '.(self::SEMESTERS[$semester] ?? '') : ''), ' ·');
     }
 
     /**

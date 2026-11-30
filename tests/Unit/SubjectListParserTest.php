@@ -97,4 +97,36 @@ class SubjectListParserTest extends TestCase
 
         $this->assertSame(['IT-110'], $codes);
     }
+
+    public function test_year_and_semester_headings_are_given_to_the_rows_under_them(): void
+    {
+        $text = "Effective First Semester, SY 2026-2027\n"
+            ."First Year FIRST SEMESTER\n"
+            ."IT-101 Information Technology Fundamentals 2 NONE\n"
+            ."First Year SECOND SEMESTER\n"
+            ."IT-104 Discrete Mathematics 3 IT-106\n"
+            ."Second YearFIRST SEMESTER\n"
+            ."IT-109 IT Elective I (Lecture) 2 IT-108\n"
+            ."|   Third Year   SECOND SEMESTER\n"
+            ."IT-128 Capstone Project I 2 All subjects from first year\n"
+            ."to third year first semester\n"
+            ."IT-129 System Administration and Maintenance 2 IT-125\n"
+            ."4th Year\n"
+            ."Summer\n"
+            ."IT-134 Practicum 6 NONE\n";
+
+        $subjects = (new SubjectListParser)->parse($text);
+
+        $this->assertSame(
+            ['IT-101' => [1, 1], 'IT-104' => [1, 2], 'IT-109' => [2, 1], 'IT-128' => [3, 2], 'IT-129' => [3, 2], 'IT-134' => [4, 3]],
+            array_combine(array_column($subjects, 'code'), array_map(fn ($s) => [$s['year_level'], $s['semester']], $subjects)),
+        );
+    }
+
+    public function test_rows_before_any_year_heading_have_no_year(): void
+    {
+        $subjects = (new SubjectListParser)->parse("IT-110 Introduction to Computing 3\n");
+
+        $this->assertSame([null, null], [$subjects[0]['year_level'], $subjects[0]['semester']]);
+    }
 }

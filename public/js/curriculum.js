@@ -42,6 +42,27 @@
             });
 
             group.hidden = text !== '' && matches === 0;
+
+            // A year and semester heading shows only while a subject under it does.
+            var heading = null;
+            var headingHasSubjects = false;
+
+            Array.prototype.forEach.call(group.rows, function (row) {
+                if (row.hasAttribute('data-term-heading')) {
+                    if (heading) {
+                        heading.hidden = !headingHasSubjects;
+                    }
+
+                    heading = row;
+                    headingHasSubjects = false;
+                } else if (row.hasAttribute('data-subject') && !row.hidden) {
+                    headingHasSubjects = true;
+                }
+            });
+
+            if (heading) {
+                heading.hidden = !headingHasSubjects;
+            }
         });
 
         var total = countSubjects(all);

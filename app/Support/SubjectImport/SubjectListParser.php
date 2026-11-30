@@ -11,8 +11,10 @@ use App\Models\Subject;
  * A subject row starts with a course code such as "IT-110", "IT 110",
  * "GE109", "PATHFIT 1", "NSTP-CWTS 1", "Fil 101" or "IT Elec 1", followed by
  * the title and usually the units and prerequisite columns, which are
- * dropped. Every result should still be reviewed before importing, because
- * document layouts vary.
+ * dropped. Headings such as "First Year FIRST SEMESTER" or "2nd Year - Summer"
+ * give the year level and semester of the rows under them, as in a
+ * prospectus. Every result should still be reviewed before importing,
+ * because document layouts vary.
  */
 class SubjectListParser
 {
@@ -58,9 +60,22 @@ class SubjectListParser
     private const OCR_LETTER_FIXES = ['1' => 'I', 'l' => 'I', '|' => 'I', '!' => 'I', '(' => 'I', '[' => 'I', '7' => 'T', '0' => 'O', '5' => 'S', '8' => 'B'];
 
     /**
+     * A year level heading at the start of a line, optionally with its
+     * semester: "First Year FIRST SEMESTER", "Second YearFIRST SEMESTER",
+     * "| 3rd Year, 2nd Sem", "Fourth Year Summer". Text such as "to third year
+     * first semester" in a prerequisite doesn't start the line, so it isn't one.
+     */
+    private const YEAR_HEADING = '/^[\W_]*(?<year>first|second|third|fourth|fifth|1st|2nd|3rd|4th|5th)\s*year(?!s\b|ly)[\s,\-–—:|]*(?:(?<semester>first|second|1st|2nd|summer|mid-?year)\b)?/iu';
+
+    /**
+     * A semester heading on its own line under a year heading: "SECOND SEMESTER", "Summer".
+     */
+    private const SEMESTER_HEADING = '/^[\W_]*(?<semester>first|second|1st|2nd)\s*sem(?:ester)?\b|^[\W_]*(?<summer>summer|mid-?year)(?:\s*(?:term|class|semester))?[\W_]*$/iu';
+
+    /**
      * @param  bool  $fromOcr  the text was read from a photo, so letters in a
      *                         course code may have been misread as digits or symbols
-     * @return list<array{code: string, title: string}>
+     * @return list<array{code: string, title: string, year_level: int|null, semester: int|null}>
      */
     public function parse(string $text, bool $fromOcr = false): array
     {
@@ -74,11 +89,27 @@ class SubjectListParser
                 ->filter()->map(fn (string $code) => strtok($code, '-'))->unique()->all()
             : [];
 
+        $yearLevel = null;
+        $semester = null;
+
         foreach ($lines as $line) {
+            if (preg_match(self::YEAR_HEADING, $line, $heading)) {
+                $yearLevel = $this->ordinal($heading['year']);
+                $semester = isset($heading['semester']) && $heading['semester'] !== '' ? $this->semester($heading['semester']) : null;
+
+                continue;
+            }
+
+            if ($yearLevel !== null && mb_strlen(trim($line)) <= 40 && preg_match(self::SEMESTER_HEADING, $line, $heading)) {
+                $semester = $this->semester(($heading['semester'] ?? '') !== '' ? $heading['semester'] : $heading['summer']);
+
+                continue;
+            }
+
             $subject = $this->parseLine($fromOcr ? $this->withOcrLettersFixed($line, $knownPrefixes) : $line);
 
             if ($subject !== null && ! isset($subjects[$subject['code']])) {
-                $subjects[$subject['code']] = $subject;
+                $subjects[$subject['code']] = [...$subject, 'year_level' => $yearLevel, 'semester' => $semester];
             }
         }
 
@@ -232,5 +263,34 @@ class SubjectListParser
         }
 
         return implode(' ', $words);
+    }
+
+    /**
+     * 1 for "first" or "1st", up to 5.
+     */
+    private function ordinal(string $word): int
+    {
+        return match (strtolower(substr($word, 0, 2))) {
+            'fi' => str_starts_with(strtolower($word), 'fif') ? 5 : 1,
+            'se', '2n' => 2,
+            'th', '3r' => 3,
+            'fo', '4t' => 4,
+            '5t' => 5,
+            default => 1,
+        };
+    }
+
+    /**
+     * 1 or 2, or 3 for the summer (mid-year) term.
+     */
+    private function semester(string $word): int
+    {
+        $word = strtolower($word);
+
+        return match (true) {
+            str_starts_with($word, 'sum'), str_starts_with($word, 'mid') => 3,
+            str_starts_with($word, 'se'), str_starts_with($word, '2') => 2,
+            default => 1,
+        };
     }
 }
