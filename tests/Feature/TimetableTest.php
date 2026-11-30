@@ -62,6 +62,17 @@ class TimetableTest extends TestCase
             ->assertViewHas('type', 'room');
     }
 
+    public function test_students_see_the_room_and_teacher_of_every_class(): void
+    {
+        $short = ClassSession::factory()->create(['day' => 'M', 'start_time' => '08:00:00', 'end_time' => '09:00:00']);
+        ClassSession::factory()->create(['section_id' => $short->section_id, 'day' => 'T', 'start_time' => '10:00:00', 'end_time' => '10:30:00']);
+
+        $this->actingAs(User::factory()->student()->create())
+            ->get(route('timetable', ['type' => 'section', 'id' => $short->section_id]))
+            ->assertSeeInOrder([$short->subject->subject_code, '8:00–9:00 AM', 'Room:', $short->room->room_name, 'Teacher:', $short->faculty->full_name], false)
+            ->assertSee('class="timetable-class is-short"', false);
+    }
+
     public function test_unknown_choices_and_guests(): void
     {
         $this->get(route('timetable'))->assertRedirect(route('login'));
