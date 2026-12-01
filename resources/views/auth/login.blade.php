@@ -198,7 +198,7 @@
             <ul>
                 <li>Your password will be reset to your <strong>last name</strong>, written exactly as on your account, with the same capitals and spaces (for example <strong>Dela Cruz</strong>).</li>
                 <li>Sign in with it, then set a new password in <strong>My Profile</strong>.</li>
-                <li>Never share your password. RoomLink staff will never ask for it.</li>
+                <li>Never share your password. The staff will never ask for it.</li>
             </ul>
 
             <form method="dialog">
@@ -207,14 +207,6 @@
 
         </dialog>
 
-
-        <p class="login-device-note">
-            @if($isPhone)
-                Administrators: please sign in from a computer.
-            @else
-                Faculty and students can also sign in on their phones.
-            @endif
-        </p>
 
         {{-- Footer --}}
         <div class="login-footer">
