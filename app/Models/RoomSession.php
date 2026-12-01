@@ -92,6 +92,17 @@ class RoomSession extends Model
         $query->where('status', self::STATUS_ACTIVE);
     }
 
+    /**
+     * Sessions started on that day. A range rather than DATE(started_at), so
+     * the database can use its started_at indexes.
+     *
+     * @param  Builder<RoomSession>  $query
+     */
+    public function scopeOnDay(Builder $query, CarbonInterface $day): void
+    {
+        $query->whereBetween('started_at', [$day->copy()->startOfDay(), $day->copy()->endOfDay()]);
+    }
+
     public function isActive(): bool
     {
         return $this->status === self::STATUS_ACTIVE;

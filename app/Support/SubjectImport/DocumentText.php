@@ -2,6 +2,7 @@
 
 namespace App\Support\SubjectImport;
 
+use Closure;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Process;
 use RuntimeException;
@@ -51,13 +52,16 @@ class DocumentText
      * @throws RuntimeException with a message for the administrator when the
      *                          file can't be read.
      */
-    public function extract(UploadedFile $file): ExtractedText
+    /**
+     * @param  (Closure(int, int): void)|null  $progress  told "page n of m" as a PDF is read
+     */
+    public function extract(UploadedFile $file, ?Closure $progress = null): ExtractedText
     {
         $extension = strtolower($file->getClientOriginalExtension());
         $path = $file->getRealPath();
 
         $extracted = match ($extension) {
-            'pdf' => $this->fromPdf($path),
+            'pdf' => $this->fromPdf($path, $progress),
             'docx' => new ExtractedText($this->fromDocx($path), usedOcr: false),
             'xlsx' => new ExtractedText($this->fromXlsx($path), usedOcr: false),
             'csv' => new ExtractedText($this->fromCsv($path), usedOcr: false),
@@ -77,7 +81,41 @@ class DocumentText
      * Each page is read on its own: text pages directly, picture pages
      * (scans) by OCR of the page's image.
      */
-    private function fromPdf(string $path): ExtractedText
+    /**
+     * Whether reading the file means OCR, which takes seconds a page: a photo,
+     * or a PDF with a scanned page. Other files are read in a moment.
+     */
+    public function needsOcr(UploadedFile $file): bool
+    {
+        $extension = strtolower($file->getClientOriginalExtension());
+
+        if (in_array($extension, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+            return true;
+        }
+
+        if ($extension !== 'pdf') {
+            return false;
+        }
+
+        try {
+            $pages = (new PdfParser)->parseFile($file->getRealPath())->getPages();
+        } catch (Throwable) {
+            return false;
+        }
+
+        foreach ($pages as $page) {
+            if (preg_match_all('/\pL/u', $this->pageText($page)) < self::MIN_PAGE_LETTERS || $this->hasPageSizedScan($page)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  (Closure(int, int): void)|null  $progress
+     */
+    private function fromPdf(string $path, ?Closure $progress = null): ExtractedText
     {
         try {
             $pages = (new PdfParser)->parseFile($path)->getPages();
@@ -94,6 +132,10 @@ class DocumentText
         $unreadablePages = [];
 
         foreach ($pages as $number => $page) {
+            if ($progress !== null) {
+                $progress($number + 1, count($pages));
+            }
+
             $text = $this->pageText($page);
 
             if (preg_match_all('/\pL/u', $text) >= self::MIN_PAGE_LETTERS) {

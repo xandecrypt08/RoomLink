@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Program;
 use App\Models\User;
 use App\Support\StudentImport\StudentListParser;
+use App\Support\SubjectImport\BackgroundReading;
 use App\Support\SubjectImport\DocumentText;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,21 +39,18 @@ class StudentImportController extends Controller
     /**
      * Read the uploaded list and show the students found for review.
      */
-    public function preview(Request $request, DocumentText $documentText, StudentListParser $parser): View|RedirectResponse
+    public function preview(Request $request, BackgroundReading $reading, StudentListParser $parser): View|RedirectResponse
     {
         $validated = $request->validate([
-            'document' => ['required', 'file', 'max:'.DocumentText::MAX_KILOBYTES, 'mimes:'.implode(',', DocumentText::EXTENSIONS)],
+            'document' => ['required_without:'.BackgroundReading::FIELD, 'nullable', 'file', 'max:'.DocumentText::MAX_KILOBYTES, 'mimes:'.implode(',', DocumentText::EXTENSIONS)],
             'program_id' => ['nullable', 'integer', 'exists:programs,id'],
         ], [
             'document.mimes' => 'Upload a PDF, Excel (.xlsx or .csv), Word (.docx), text file, or a photo (JPG, PNG, WEBP).',
             'document.max' => 'The file must be '.intdiv(DocumentText::MAX_KILOBYTES, 1024).' MB or smaller.',
         ]);
 
-        // Scanned PDFs are read page by page with OCR, several seconds a page.
-        set_time_limit(60 + 30 * DocumentText::MAX_PAGES);
-
         try {
-            $extracted = $documentText->extract($request->file('document'));
+            $extracted = $reading->read($request);
         } catch (RuntimeException $exception) {
             return back()->withInput()->withErrors(['document' => $exception->getMessage()]);
         }
@@ -68,7 +66,7 @@ class StudentImportController extends Controller
 
         return $this->review(collect($found), [
             'program_id' => $validated['program_id'] ?? null,
-            'fileName' => $request->file('document')->getClientOriginalName(),
+            'fileName' => $reading->fileName($request),
             'pages' => $extracted->pages,
             'usedOcr' => $extracted->usedOcr,
             'text' => $extracted->text,

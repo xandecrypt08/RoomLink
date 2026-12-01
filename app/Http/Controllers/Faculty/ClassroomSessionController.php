@@ -208,7 +208,7 @@ class ClassroomSessionController extends Controller
         }
 
         // A session someone forgot to end must not block this one.
-        app(EndForgottenSessions::class)->handle();
+        app(EndForgottenSessions::class)->handleAtMostOnceAMinute();
         $room->refresh();
 
         if ($room->isUnderMaintenance()) {

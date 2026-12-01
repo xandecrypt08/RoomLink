@@ -7,6 +7,7 @@ use App\Models\Faculty;
 use App\Support\ScheduleImport\TeachingLoadParser;
 use App\Support\ScheduleImport\TeachingLoadReview;
 use App\Support\SelectedTerm;
+use App\Support\SubjectImport\BackgroundReading;
 use App\Support\SubjectImport\DocumentText;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -44,10 +45,10 @@ class TeachingLoadController extends Controller
     /**
      * Read the uploaded load and show the classes found for review.
      */
-    public function preview(Request $request, DocumentText $documentText, TeachingLoadParser $parser, TeachingLoadReview $review): View|RedirectResponse
+    public function preview(Request $request, BackgroundReading $reading, TeachingLoadParser $parser, TeachingLoadReview $review): View|RedirectResponse
     {
         $validated = $request->validate([
-            'document' => ['required', 'file', 'max:'.DocumentText::MAX_KILOBYTES, 'mimes:'.implode(',', DocumentText::EXTENSIONS)],
+            'document' => ['required_without:'.BackgroundReading::FIELD, 'nullable', 'file', 'max:'.DocumentText::MAX_KILOBYTES, 'mimes:'.implode(',', DocumentText::EXTENSIONS)],
             'faculty_id' => [Rule::requiredIf($request->user()->isAdmin()), 'nullable', 'integer', 'exists:faculties,id'],
             'mode' => ['required', Rule::in(['add', 'replace'])],
         ], [
@@ -63,11 +64,8 @@ class TeachingLoadController extends Controller
                 ->with('error', 'Your employee number belongs to another faculty record. Ask the administrator to correct it.');
         }
 
-        // Scanned PDFs are read page by page with OCR, several seconds a page.
-        set_time_limit(60 + 30 * DocumentText::MAX_PAGES);
-
         try {
-            $extracted = $documentText->extract($request->file('document'));
+            $extracted = $reading->read($request);
         } catch (RuntimeException $exception) {
             return back()->withInput()->withErrors(['document' => $exception->getMessage()]);
         }
@@ -82,7 +80,7 @@ class TeachingLoadController extends Controller
         }
 
         return $this->reviewView($request, $faculty, $validated['mode'], $review->check($classes, $faculty, $validated['mode'] === 'replace', SelectedTerm::fromForm($request)), [
-            'fileName' => $request->file('document')->getClientOriginalName(),
+            'fileName' => $reading->fileName($request),
             'usedOcr' => $extracted->usedOcr,
             'text' => $extracted->text,
         ]);

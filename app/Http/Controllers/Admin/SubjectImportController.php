@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Program;
 use App\Models\Subject;
+use App\Support\SubjectImport\BackgroundReading;
 use App\Support\SubjectImport\DocumentText;
 use App\Support\SubjectImport\ImportChecks;
 use App\Support\SubjectImport\SubjectListParser;
@@ -38,10 +39,10 @@ class SubjectImportController extends Controller
     /**
      * Read the uploaded document and show what was found for review.
      */
-    public function preview(Request $request, DocumentText $documentText, SubjectListParser $parser): View|RedirectResponse
+    public function preview(Request $request, BackgroundReading $reading, SubjectListParser $parser): View|RedirectResponse
     {
         $validated = $request->validate([
-            'document' => ['required', 'file', 'max:'.DocumentText::MAX_KILOBYTES, 'mimes:'.implode(',', DocumentText::EXTENSIONS)],
+            'document' => ['required_without:'.BackgroundReading::FIELD, 'nullable', 'file', 'max:'.DocumentText::MAX_KILOBYTES, 'mimes:'.implode(',', DocumentText::EXTENSIONS)],
             'programs' => ['required', 'array', 'min:1'],
             'programs.*' => ['integer', 'exists:programs,id'],
         ], [
@@ -50,11 +51,8 @@ class SubjectImportController extends Controller
             'programs.required' => 'Choose at least one program for these subjects.',
         ]);
 
-        // Scanned PDFs are read page by page with OCR, several seconds a page.
-        set_time_limit(60 + 30 * DocumentText::MAX_PAGES);
-
         try {
-            $extracted = $documentText->extract($request->file('document'));
+            $extracted = $reading->read($request);
         } catch (RuntimeException $exception) {
             return back()->withInput()->withErrors(['document' => $exception->getMessage()]);
         }
@@ -81,7 +79,7 @@ class SubjectImportController extends Controller
             'rows' => $rows,
             'notes' => $this->notes($rows),
             'programs' => $programs,
-            'fileName' => $request->file('document')->getClientOriginalName(),
+            'fileName' => $reading->fileName($request),
             'pages' => $extracted->pages,
             'usedOcr' => $extracted->usedOcr,
             'text' => $text,

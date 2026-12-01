@@ -109,4 +109,18 @@ class ForgottenSessionTest extends TestCase
             ->assertSee('href="#main-content" class="skip-link"', false)
             ->assertSee('id="main-content"', false);
     }
+
+    public function test_pages_check_for_forgotten_sessions_at_most_once_a_minute(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-23 10:31'));
+        $check = app(EndForgottenSessions::class);
+
+        $this->assertSame(1, $check->handleAtMostOnceAMinute());
+
+        RoomSession::factory()->create(['room_id' => Room::factory()->create()->id, 'faculty_id' => $this->faculty->id, 'class_session_id' => $this->class->id, 'started_at' => now()->subHours(2)]);
+        $this->assertSame(0, $check->handleAtMostOnceAMinute(), 'Checked a moment ago.');
+
+        $this->travel(61)->seconds();
+        $this->assertSame(1, $check->handleAtMostOnceAMinute());
+    }
 }
