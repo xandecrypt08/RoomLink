@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Program;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -15,11 +16,14 @@ class StudentImportTest extends TestCase
 
     private User $admin;
 
+    private Program $bsit;
+
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->admin = User::factory()->admin()->create();
+        $this->bsit = Program::factory()->create(['program_code' => 'BSIT']);
     }
 
     private function upload(string $contents): TestResponse
@@ -28,7 +32,7 @@ class StudentImportTest extends TestCase
             ->from(route('users.index', ['role' => 'student']))
             ->post(route('users.import.preview'), [
                 'document' => UploadedFile::fake()->createWithContent('class-list.csv', $contents),
-                'department' => 'BSIT',
+                'program_id' => $this->bsit->id,
             ]);
     }
 
@@ -38,7 +42,7 @@ class StudentImportTest extends TestCase
     private function createAccounts(array $rows): TestResponse
     {
         return $this->actingAs($this->admin)->post(route('users.import.store'), [
-            'department' => 'BSIT',
+            'program_id' => $this->bsit->id,
             'rows' => $rows,
         ]);
     }
@@ -86,7 +90,7 @@ class StudentImportTest extends TestCase
             ->assertSessionHas('success', 'Created 1 student account.');
 
         $student = User::where('employee_student_id', '2401361')->sole();
-        $this->assertSame(['2401361@lnu.edu.ph', 'student', 'BSIT', 'Diocton'], [$student->email, $student->role, $student->department, $student->last_name]);
+        $this->assertSame(['2401361@lnu.edu.ph', 'student', 'BSIT', $this->bsit->id, 'Diocton'], [$student->email, $student->role, $student->department, $student->program_id, $student->last_name]);
         $this->assertTrue(Hash::check('Diocton', $student->password));
         $this->assertDatabaseMissing('users', ['employee_student_id' => '2401362']);
     }

@@ -48,9 +48,14 @@ class FacultyDepartmentTest extends TestCase
         Faculty::factory()->create(['last_name' => 'Reyes', 'department_id' => $math->id]);
         Faculty::factory()->create(['last_name' => 'Cruz', 'department' => 'Typed before']);
 
+        $coe = $math->college_id;
+        $cas = $bsit->college_id;
+
+        // One tab per college, plus one for faculty not in a unit yet.
         $this->actingAs($this->admin)
             ->get(route('faculties.index'))
             ->assertOk()
+            ->assertSeeInOrder(['COE', 'CAS', 'CME', 'Not in a unit yet'])
             ->assertSeeInOrder([
                 'College of Education',
                 'Elementary Education Faculty',
@@ -58,16 +63,20 @@ class FacultyDepartmentTest extends TestCase
                 'Secondary Education Faculty',
                 'BSED-Mathematics Unit',
                 'Reyes',
-                'College of Arts and Sciences',
-                'BSIT Unit Faculty',
-                'Diocton',
-                'College of Management and Entrepreneurship',
-                'Entrepreneurship Department',
-                'Not in a unit yet',
-                'Cruz',
-                'Typed before',
             ])
-            ->assertSee('3 registered faculty members');
+            ->assertDontSee('Diocton')
+            ->assertSee('1 faculty member');
+
+        $this->actingAs($this->admin)
+            ->get(route('faculties.index', ['college' => $cas]))
+            ->assertSeeInOrder(['College of Arts and Sciences', 'BSIT Unit Faculty', 'Diocton'])
+            ->assertDontSee('Reyes');
+
+        $this->actingAs($this->admin)
+            ->get(route('faculties.index', ['college' => 'none']))
+            ->assertSeeInOrder(['Not in a unit yet', 'Cruz', 'Typed before']);
+
+        $this->assertNotSame($coe, $cas);
     }
 
     public function test_a_unit_can_be_chosen_and_names_the_department(): void
@@ -86,7 +95,7 @@ class FacultyDepartmentTest extends TestCase
                 'email' => 'ana.santos@lnu.edu.ph',
                 'department_id' => $unit->id,
             ])
-            ->assertRedirect(route('faculties.index').'#unit-'.$unit->id);
+            ->assertRedirect(route('faculties.index', ['college' => $unit->college_id]).'#unit-'.$unit->id);
 
         $faculty = Faculty::where('employee_id', 'FAC100')->sole();
         $this->assertSame([$unit->id, 'BSIT Unit Faculty'], [$faculty->department_id, $faculty->department]);

@@ -53,6 +53,13 @@ class ClassSession extends Model
         static::creating(function (ClassSession $session): void {
             $session->academic_term_id ??= AcademicTerm::current()->id;
         });
+
+        // A new section takes its program from the subjects taught to it.
+        static::saved(function (ClassSession $session): void {
+            if ($session->section_id !== null) {
+                Section::find($session->section_id)?->assignProgramIfUnknown();
+            }
+        });
     }
 
     /**

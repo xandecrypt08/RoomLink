@@ -73,25 +73,40 @@
         <summary>Sections ({{ $sections->count() }})</summary>
 
         <div class="classroom-head">
-            <p>New sections are also created when you type them in a class. Click one to rename or delete it.</p>
+            <p>By college and program. New sections are also created when you type them in a class, and take their program from its subjects. Click one to rename it, change its program, or delete it.</p>
             <button type="button" class="btn btn-secondary" data-open="section" data-title="Add Section">+ Section</button>
         </div>
 
-        <div class="program-tags">
-            @forelse($sections as $section)
-                <button
-                    type="button"
-                    class="program-tag classroom-chip"
-                    data-open="section"
-                    data-title="Edit Section"
-                    data-record="{{ $section->id }}"
-                    data-values="{{ json_encode($section->only(['section_name', 'description'])) }}"
-                    data-delete-url="{{ route('sections.destroy', $section) }}"
-                >{{ $section->section_name }} · {{ $section->class_sessions_count }} {{ Str::plural('class', $section->class_sessions_count) }}</button>
-            @empty
-                <span class="table-secondary">No sections yet.</span>
-            @endforelse
-        </div>
+        {{-- By college, then program; sections whose program isn't known yet last. --}}
+        @forelse($sections->sortBy(fn ($section) => [$section->program?->college_id === null ? 1 : 0, $section->program?->college_id, $section->program?->program_code ?? '~'])->groupBy(fn ($section) => $section->program?->college?->college_name ?? 'Program not set') as $collegeName => $collegeSections)
+            <div class="section-college">
+                <h3>{{ $collegeName }}</h3>
+
+                @foreach($collegeSections->groupBy(fn ($section) => $section->program?->program_code ?? '') as $programCode => $programSections)
+                    <div class="section-program">
+                        @if($programCode !== '')
+                            <span class="code-badge" title="{{ $programSections->first()->program->program_name }}">{{ $programCode }}</span>
+                        @endif
+
+                        <div class="program-tags">
+                            @foreach($programSections as $section)
+                                <button
+                                    type="button"
+                                    class="program-tag classroom-chip"
+                                    data-open="section"
+                                    data-title="Edit Section"
+                                    data-record="{{ $section->id }}"
+                                    data-values="{{ json_encode($section->only(['section_name', 'program_id', 'description'])) }}"
+                                    data-delete-url="{{ route('sections.destroy', $section) }}"
+                                >{{ $section->section_name }} · {{ $section->class_sessions_count }} {{ Str::plural('class', $section->class_sessions_count) }}</button>
+                            @endforeach
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        @empty
+            <span class="table-secondary">No sections yet.</span>
+        @endforelse
 
     </details>
 
@@ -347,6 +362,20 @@
     <div class="form-group">
         <label for="edit_section_name">Section Name <span class="required">*</span></label>
         <input type="text" id="edit_section_name" name="section_name" maxlength="100" required>
+    </div>
+    <div class="form-group">
+        <label for="section_program">Program</label>
+        <select id="section_program" name="program_id">
+            <option value="">Not set</option>
+            @foreach($sectionPrograms->groupBy(fn ($program) => $program->college?->college_name ?? 'Other programs') as $collegeName => $collegePrograms)
+                <optgroup label="{{ $collegeName }}">
+                    @foreach($collegePrograms as $program)
+                        <option value="{{ $program->id }}">{{ $program->program_code }} · {{ $program->program_name }}</option>
+                    @endforeach
+                </optgroup>
+            @endforeach
+        </select>
+        <span class="form-help">Found from the section's subjects when left unset.</span>
     </div>
     <div class="form-group">
         <label for="section_description">Description</label>

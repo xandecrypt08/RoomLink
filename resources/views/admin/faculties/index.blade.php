@@ -48,16 +48,33 @@
 @endif
 
 
+@if($tabs->isNotEmpty())
+    <nav class="page-tabs" aria-label="Colleges">
+        @foreach($tabs as $collegeTab)
+            <a
+                href="{{ route('faculties.index', ['college' => $collegeTab['key']]) }}"
+                class="{{ $tab === $collegeTab['key'] ? 'active' : '' }}"
+                title="{{ $collegeTab['title'] }}"
+                @if($tab === $collegeTab['key']) aria-current="page" @endif
+            >
+                {{ $collegeTab['label'] }}
+                <span class="page-tab-count">{{ $collegeTab['count'] }}</span>
+            </a>
+        @endforeach
+    </nav>
+@endif
+
+
 <div class="content-card">
 
     <div class="table-toolbar">
 
         <div>
 
-            <h2>Faculty</h2>
+            <h2>{{ $tabs->firstWhere('key', $tab)['title'] ?? 'Faculty' }}</h2>
 
             <span class="table-count" data-faculty-count data-total="{{ $total }}">
-                {{ $total }} registered faculty member{{ $total != 1 ? 's' : '' }}
+                {{ $total }} faculty member{{ $total != 1 ? 's' : '' }}
             </span>
 
         </div>
@@ -127,20 +144,7 @@
 
                 @foreach($colleges as $section)
 
-                    @php($members = $section['units']->sum(fn ($unit) => $unit['faculties']->count()))
-
-                    <tbody class="faculty-college" data-faculty-college="{{ $section['college']->id }}">
-                        <tr class="faculty-college-heading">
-                            <th colspan="4" scope="rowgroup">
-                                <span class="program-tag">{{ $section['college']->college_code }}</span>
-                                {{ $section['college']->college_name }}
-                                <span class="table-secondary">
-                                    {{ $members }} {{ Str::plural('member', $members) }}
-                                </span>
-                            </th>
-                        </tr>
-                    </tbody>
-
+                    {{-- The tab and the card title name the college. --}}
                     @foreach($section['units'] as $unit)
 
                         @if($unit['department']->department_group && $unit['department']->department_group !== ($section['units'][$loop->index - 1]['department']->department_group ?? null))

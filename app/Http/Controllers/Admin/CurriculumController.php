@@ -8,6 +8,7 @@ use App\Models\Program;
 use App\Models\Subject;
 use App\Support\SelectedTerm;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 /**
@@ -45,15 +46,69 @@ class CurriculumController extends Controller
             $subjectGroups->push(['program' => null, 'subjects' => $withoutProgram]);
         }
 
+        $colleges = College::orderBy('id')->get();
+        $programsByCollege = $programs->groupBy(fn (Program $program) => $program->college_id ?? 0)->toBase();
+
+        // One tab per college; programs without a college, and subjects without
+        // a program, get a tab of their own when there are any.
+        $tabs = $colleges->map(fn (College $college) => [
+            'key' => (string) $college->id,
+            'label' => $college->college_code,
+            'title' => $college->college_name,
+            'count' => $programsByCollege->get($college->id, collect())->count(),
+        ]);
+
+        if ($programsByCollege->has(0)) {
+            $tabs->push(['key' => 'other', 'label' => 'Other programs', 'title' => 'Programs without a college', 'count' => $programsByCollege->get(0)->count()]);
+        }
+
+        if ($withoutProgram->isNotEmpty()) {
+            $tabs->push(['key' => 'none', 'label' => 'No program yet', 'title' => 'Subjects without a program', 'count' => $withoutProgram->count()]);
+        }
+
+        $tab = $this->tab($request, $tabs, $programs);
+        $inTab = fn (?Program $program): bool => match ($tab) {
+            'none' => $program === null,
+            'other' => $program !== null && $program->college_id === null,
+            default => $program !== null && (string) $program->college_id === $tab,
+        };
+
         return view('admin.curriculum.index', [
-            'colleges' => College::orderBy('id')->get(),
+            'colleges' => $colleges->filter(fn (College $college) => (string) $college->id === $tab)->values(),
+            'tabs' => $tabs,
+            'tab' => $tab,
             'programs' => $programs,
-            'programsByCollege' => $programs->groupBy(fn (Program $program) => $program->college_id ?? 0),
+            'tabPrograms' => $programs->filter($inTab)->values(),
+            'programsByCollege' => $tab === 'other' ? $programsByCollege->only([0]) : $programsByCollege->except([0]),
             'groups' => $programs->pluck('program_group')->filter()->unique()->sort()->values(),
             'subjects' => $subjects,
-            'subjectGroups' => $subjectGroups,
+            'subjectGroups' => $subjectGroups->filter(fn (array $group) => $inTab($group['program']))->values(),
             'programId' => $request->integer('program') ?: null,
             'openImport' => $request->boolean('import'),
         ]);
+    }
+
+    /**
+     * The college tab to show: the one asked for, the one holding the asked-for
+     * program, or the last one opened (so saving a subject comes back to it).
+     *
+     * @param  Collection<int, array{key: string, label: string, title: string, count: int}>  $tabs
+     * @param  Collection<int, Program>  $programs
+     */
+    private function tab(Request $request, Collection $tabs, Collection $programs): ?string
+    {
+        $keys = $tabs->pluck('key');
+        $program = $programs->firstWhere('id', $request->integer('program'));
+
+        $tab = match (true) {
+            $keys->contains((string) $request->query('college')) => (string) $request->query('college'),
+            $program !== null => $program->college_id === null ? 'other' : (string) $program->college_id,
+            $keys->contains((string) $request->session()->get('curriculum_tab')) => (string) $request->session()->get('curriculum_tab'),
+            default => $keys->first(),
+        };
+
+        $request->session()->put('curriculum_tab', $tab);
+
+        return $tab;
     }
 }

@@ -12,6 +12,7 @@ class SectionController extends Controller
     {
         $validated = $request->validate([
             'section_name' => 'required|string|max:100|unique:sections,section_name',
+            'program_id' => 'nullable|integer|exists:programs,id',
             'description' => 'nullable|string|max:500',
         ]);
 
@@ -31,6 +32,7 @@ class SectionController extends Controller
                 'max:100',
                 'unique:sections,section_name,'.$section->id,
             ],
+            'program_id' => 'nullable|integer|exists:programs,id',
             'description' => 'nullable|string|max:500',
         ]);
 

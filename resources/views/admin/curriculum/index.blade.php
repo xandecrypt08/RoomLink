@@ -5,11 +5,11 @@
 @section('content')
 
 @php
-    // Programs without a college (key 0) come last.
+    // The tab's college; "Other programs" holds programs without a college.
     $sections = $colleges->map(fn ($college) => ['college' => $college, 'programs' => $programsByCollege->get($college->id, collect())]);
 
-    if ($programsByCollege->has(0)) {
-        $sections->push(['college' => null, 'programs' => $programsByCollege->get(0)]);
+    if ($tab === 'other') {
+        $sections->push(['college' => null, 'programs' => $programsByCollege->get(0, collect())]);
     }
 @endphp
 
@@ -42,12 +42,30 @@
 @endif
 
 
+@if($tabs->isNotEmpty())
+    <nav class="page-tabs" aria-label="Colleges">
+        @foreach($tabs as $collegeTab)
+            <a
+                href="{{ route('curriculum.index', ['college' => $collegeTab['key']]) }}"
+                class="{{ $tab === $collegeTab['key'] ? 'active' : '' }}"
+                title="{{ $collegeTab['title'] }}"
+                @if($tab === $collegeTab['key']) aria-current="page" @endif
+            >
+                {{ $collegeTab['label'] }}
+                <span class="page-tab-count">{{ $collegeTab['count'] }}</span>
+            </a>
+        @endforeach
+    </nav>
+@endif
+
+
+@if($tab !== 'none')
 <div class="content-card curriculum-colleges">
 
     <div class="classroom-head">
         <div>
-            <h2><x-icon name="library" /> Colleges and Programs</h2>
-            <p>Open a college to see its programs. Click a program's subject count to go to its subjects.</p>
+            <h2><x-icon name="library" /> Programs</h2>
+            <p>Click a program's subject count to go to its subjects.</p>
         </div>
     </div>
 
@@ -57,7 +75,7 @@
             $college = $section['college'];
         @endphp
 
-        <details class="classroom-building" id="college-{{ $college?->id ?? 'none' }}" data-college>
+        <details class="classroom-building" id="college-{{ $college?->id ?? 'none' }}" data-college open>
 
             <summary>
                 <span class="classroom-building-name">
@@ -123,6 +141,7 @@
     @endforelse
 
 </div>
+@endif
 
 
 <div class="content-card" id="subjects" @if($programId) data-go-to="program-{{ $programId }}" @endif>
@@ -135,19 +154,19 @@
         </div>
 
         <div class="table-search">
-            <select aria-label="Go to a program" data-subject-program>
-                <option value="">Go to program...</option>
-                @foreach($programs->groupBy(fn ($program) => $program->college?->college_code ?? 'Other') as $collegeCode => $collegePrograms)
-                    <optgroup label="{{ $collegeCode }}">
-                        @foreach($collegePrograms as $program)
-                            <option value="program-{{ $program->id }}">{{ $program->program_code }}</option>
-                        @endforeach
-                    </optgroup>
-                @endforeach
-                @if($subjectGroups->contains('program', null))
-                    <option value="program-none">No program yet</option>
-                @endif
-            </select>
+            <div class="fold-all" role="group" aria-label="Year and semester lists">
+                <button type="button" class="btn btn-secondary" data-fold-all="open">Expand all</button>
+                <button type="button" class="btn btn-secondary" data-fold-all="close">Collapse all</button>
+            </div>
+
+            @if($tabPrograms->count() > 1)
+                <select aria-label="Go to a program" data-subject-program>
+                    <option value="">Go to program...</option>
+                    @foreach($tabPrograms as $program)
+                        <option value="program-{{ $program->id }}">{{ $program->program_code }}</option>
+                    @endforeach
+                </select>
+            @endif
 
             <input type="search" placeholder="Search subjects..." aria-label="Search subjects" data-subject-search>
         </div>
@@ -206,6 +225,7 @@
                         </tr>
 
                         @php($previousTerm = false)
+                        @php($termCounts = $group['program'] ? $group['subjects']->countBy(fn ($subject) => \App\Models\Subject::termLabel($subject->programs->firstWhere('id', $group['program']->id)?->pivot?->year_level, $subject->programs->firstWhere('id', $group['program']->id)?->pivot?->semester) ?? 'Year level not set') : collect())
 
                         @forelse($group['subjects'] as $subject)
 
@@ -216,13 +236,20 @@
                                 @php($term = \App\Models\Subject::termLabel($link?->year_level, $link?->semester) ?? 'Year level not set')
                                 @if($term !== $previousTerm)
                                     <tr class="subject-term-heading" data-term-heading>
-                                        <th colspan="5" scope="rowgroup">{{ $term }}</th>
+                                        <th colspan="5" scope="rowgroup">
+                                            <button type="button" class="subject-term-toggle" aria-expanded="false" data-term-toggle>
+                                                <span class="subject-term-caret" aria-hidden="true"></span>
+                                                {{ $term }}
+                                                <span class="table-secondary">{{ $termCounts[$term] }} {{ Str::plural('subject', $termCounts[$term]) }}</span>
+                                            </button>
+                                        </th>
                                     </tr>
                                     @php($previousTerm = $term)
                                 @endif
                             @endif
 
                             <tr
+                                @if($group['program']) class="is-folded" data-term-row @endif
                                 data-subject="{{ $subject->id }}"
                                 data-search="{{ mb_strtolower($subject->subject_code.' '.$subject->subject_name.' '.$subject->description) }}"
                             >

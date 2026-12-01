@@ -142,7 +142,7 @@
 
                         <th>Name</th>
                         <th>{{ $role === 'student' ? 'Student Number' : 'Employee Number' }}</th>
-                        <th>{{ $role === 'student' ? 'Program or Department' : 'Department' }}</th>
+                        <th>{{ $role === 'student' ? 'Program' : 'Department' }}</th>
                         @if($role === 'faculty')
                             <th>Faculty Record</th>
                         @endif
@@ -156,7 +156,25 @@
 
                 <tbody>
 
+                    @php($previousGroup = null)
+
                     @foreach($users as $user)
+
+                        {{-- Faculty by department or unit, students by program. --}}
+                        @php($group = match ($role) {
+                            'faculty' => $user->faculty?->departmentUnit
+                                ? $user->faculty->departmentUnit->college->college_code.' · '.$user->faculty->departmentUnit->department_name
+                                : ($user->faculty ? 'Not in a unit yet' : 'No faculty record'),
+                            'student' => $user->program ? $user->program->program_code.' · '.$user->program->program_name : 'Program not set',
+                            default => null,
+                        })
+
+                        @if($group !== null && $group !== $previousGroup)
+                            <tr class="account-group-heading">
+                                <th colspan="{{ $role === 'faculty' ? 6 : 5 }}" scope="rowgroup">{{ $group }}</th>
+                            </tr>
+                            @php($previousGroup = $group)
+                        @endif
 
                         <tr>
 
@@ -307,9 +325,18 @@
             </span>
         </div>
         <div class="form-group">
-            <label for="student_department">Department or program</label>
-            <input type="text" id="student_department" name="department" maxlength="150" placeholder="e.g. BSIT">
-            <span class="form-help">Optional, given to every student in this list.</span>
+            <label for="student_program">Program</label>
+            <select id="student_program" name="program_id">
+                <option value="">Not set</option>
+                @foreach($programs->groupBy(fn ($program) => $program->college?->college_name ?? 'Other programs') as $collegeName => $collegePrograms)
+                    <optgroup label="{{ $collegeName }}">
+                        @foreach($collegePrograms as $program)
+                            <option value="{{ $program->id }}">{{ $program->program_code }} · {{ $program->program_name }}</option>
+                        @endforeach
+                    </optgroup>
+                @endforeach
+            </select>
+            <span class="form-help">Optional, given to every student in this list. Students are listed by program.</span>
         </div>
         <p class="form-help">
             Each student's email will be their student ID, for example 2401361{{ '@'.\App\Models\User::STUDENT_EMAIL_DOMAIN }}.

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -22,6 +23,7 @@ class User extends Authenticatable
         'role',
         'is_active',
         'department',
+        'program_id',
         'profile_photo',
     ];
 
@@ -85,6 +87,14 @@ class User extends Authenticatable
     /**
      * The faculty record (schedules, department) for a faculty account.
      */
+    /**
+     * A student's program.
+     */
+    public function program(): BelongsTo
+    {
+        return $this->belongsTo(Program::class);
+    }
+
     public function faculty(): HasOne
     {
         return $this->hasOne(Faculty::class);

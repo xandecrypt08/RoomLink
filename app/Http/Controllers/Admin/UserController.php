@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Faculty;
+use App\Models\Program;
 use App\Models\User;
 use App\Support\ProfilePhoto;
 use Illuminate\Database\Eloquent\Collection;
@@ -29,25 +30,41 @@ class UserController extends Controller
 
         $matching = User::query()->when($search, function ($query) use ($search) {
             $query->where(function ($q) use ($search) {
-                $q->where('first_name', 'like', "%{$search}%")
-                    ->orWhere('middle_name', 'like', "%{$search}%")
-                    ->orWhere('last_name', 'like', "%{$search}%")
-                    ->orWhere('employee_student_id', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%")
-                    ->orWhere('department', 'like', "%{$search}%");
+                $q->where('users.first_name', 'like', "%{$search}%")
+                    ->orWhere('users.middle_name', 'like', "%{$search}%")
+                    ->orWhere('users.last_name', 'like', "%{$search}%")
+                    ->orWhere('users.employee_student_id', 'like', "%{$search}%")
+                    ->orWhere('users.email', 'like', "%{$search}%")
+                    ->orWhere('users.department', 'like', "%{$search}%");
             });
         });
 
         $counts = (clone $matching)->selectRaw('role, count(*) as total')->groupBy('role')->pluck('total', 'role');
 
-        $users = $matching->with('faculty')
-            ->where('role', $role)
-            ->orderBy('last_name')
-            ->orderBy('first_name')
+        // Faculty are listed by department or unit, students by program.
+        $users = $matching->with(['faculty.departmentUnit.college', 'program'])
+            ->select('users.*')
+            ->where('users.role', $role)
+            ->when($role === 'faculty', fn ($query) => $query
+                ->leftJoin('faculties', 'faculties.user_id', '=', 'users.id')
+                ->leftJoin('departments', 'departments.id', '=', 'faculties.department_id')
+                ->orderByRaw('departments.id IS NULL')
+                ->orderBy('departments.college_id')
+                ->orderBy('departments.id'))
+            ->when($role === 'student', fn ($query) => $query
+                ->leftJoin('programs', 'programs.id', '=', 'users.program_id')
+                ->orderByRaw('programs.id IS NULL')
+                ->orderBy('programs.college_id')
+                ->orderBy('programs.program_code'))
+            ->orderBy('users.last_name')
+            ->orderBy('users.first_name')
             ->paginate(10)
             ->withQueryString();
 
+        $programs = $role === 'student' ? $this->programs() : collect();
+
         return view('admin.users.index', compact(
+            'programs',
             'users',
             'search',
             'role',
@@ -60,14 +77,16 @@ class UserController extends Controller
         $faculties = $this->linkableFaculties();
         $role = array_key_exists((string) $request->input('role'), User::ROLE_PAGES) ? $request->input('role') : null;
 
-        return view('admin.users.create', compact('faculties', 'role'));
+        $programs = $this->programs();
+
+        return view('admin.users.create', compact('faculties', 'role', 'programs'));
     }
 
     public function store(Request $request): RedirectResponse
     {
         $this->useStudentEmail($request);
 
-        $validated = $this->withFacultyDetails($request->validate($this->accountRules()));
+        $validated = $this->withStudentProgram($this->withFacultyDetails($request->validate($this->accountRules())));
 
         $user = DB::transaction(function () use ($validated): User {
             // The first password is the last name; they change it in My Profile.
@@ -89,7 +108,9 @@ class UserController extends Controller
 
         $faculties = $this->linkableFaculties($user);
 
-        return view('admin.users.edit', compact('user', 'faculties'));
+        $programs = $this->programs();
+
+        return view('admin.users.edit', compact('user', 'faculties', 'programs'));
     }
 
     public function update(Request $request, User $user): RedirectResponse
@@ -104,7 +125,7 @@ class UserController extends Controller
             }
         });
 
-        $validated = $this->withFacultyDetails($validator->validate(), $user);
+        $validated = $this->withStudentProgram($this->withFacultyDetails($validator->validate(), $user));
 
         DB::transaction(function () use ($user, $validated): void {
             $user->update($validated);
@@ -193,6 +214,34 @@ class UserController extends Controller
     }
 
     /**
+     * A student's program also names their department (its code); other
+     * accounts have no program.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function withStudentProgram(array $validated): array
+    {
+        if (($validated['role'] ?? null) !== 'student') {
+            return [...$validated, 'program_id' => null];
+        }
+
+        $program = filled($validated['program_id'] ?? null) ? Program::find($validated['program_id']) : null;
+
+        return [...$validated, 'program_id' => $program?->id, 'department' => $program?->program_code ?? ($validated['department'] ?? null)];
+    }
+
+    /**
+     * Programs to choose a student's from, by college.
+     *
+     * @return Collection<int, Program>
+     */
+    private function programs(): Collection
+    {
+        return Program::with('college')->inListOrder()->get();
+    }
+
+    /**
      * A faculty account linked to a faculty record takes its name, employee
      * number, email and department from that record, whatever was typed.
      *
@@ -244,6 +293,7 @@ class UserController extends Controller
                 Rule::unique('users', 'email')->ignore($user),
             ],
             'role' => ['required', Rule::in(array_keys(User::ROLES))],
+            'program_id' => ['nullable', 'integer', 'exists:programs,id'],
             'department' => 'nullable|string|max:150',
             'faculty_id' => [
                 'nullable',
