@@ -23,6 +23,7 @@ use App\Http\Controllers\Admin\SubjectController;
 use App\Http\Controllers\Admin\SubjectImportController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\DocumentReadingController;
 use App\Http\Controllers\Faculty\CancelAheadController;
 use App\Http\Controllers\Faculty\CancelTodayController;
 use App\Http\Controllers\Faculty\ClassNotHeldController;
@@ -75,6 +76,15 @@ Route::post('/academic-term', [AcademicTermController::class, 'select'])
     ->name('academic-term.select');
 
 /* My Profile, for every role. What can be changed depends on the role (User::editableProfileFields). */
+/* An import's photo or scanned PDF being read in the background. */
+Route::middleware('auth')->group(function () {
+    Route::get('/documents/reading/{reading}', [DocumentReadingController::class, 'show'])
+        ->name('documents.reading');
+
+    Route::get('/documents/reading/{reading}/status', [DocumentReadingController::class, 'status'])
+        ->name('documents.reading.status');
+});
+
 Route::middleware('auth')->prefix('profile')->group(function () {
     Route::get('/', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/', [ProfileController::class, 'update'])->name('profile.update');

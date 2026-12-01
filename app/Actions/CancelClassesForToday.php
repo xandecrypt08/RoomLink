@@ -44,7 +44,7 @@ class CancelClassesForToday
         $statuses = RoomSession::query()
             ->where('faculty_id', $faculty->id)
             ->whereNotNull('class_session_id')
-            ->whereDate('started_at', now()->toDateString())
+            ->onDay(now())
             ->get(['class_session_id', 'status'])
             ->groupBy('class_session_id');
 

@@ -38,7 +38,7 @@ class MarkClassNotHeld
 
         return DB::transaction(function () use ($schedule, $reason, $today): RoomSession {
             $todaysSessions = $schedule->roomSessions()
-                ->whereDate('started_at', $today->toDateString())
+                ->onDay($today)
                 ->lockForUpdate()
                 ->get();
 
@@ -113,7 +113,7 @@ class MarkClassNotHeld
     {
         return $schedule->roomSessions()
             ->where('status', RoomSession::STATUS_NOT_HELD)
-            ->whereDate('started_at', $date->toDateString())
+            ->onDay($date)
             ->exists();
     }
 }

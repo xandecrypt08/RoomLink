@@ -2,7 +2,10 @@
 
 namespace App\Providers;
 
+use App\Support\SubjectImport\BackgroundReading;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -22,5 +25,9 @@ class AppServiceProvider extends ServiceProvider
     {
         // Laravel's default page links need Tailwind, which this app does not use.
         Paginator::defaultView('pagination.roomlink');
+
+        // The queue worker says it is running, so imports know they can read
+        // photos and scans in the background (see BackgroundReading).
+        Queue::looping(fn () => Cache::put(BackgroundReading::WORKER_KEY, now()->getTimestamp(), 60));
     }
 }

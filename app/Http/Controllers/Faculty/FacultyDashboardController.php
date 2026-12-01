@@ -45,7 +45,7 @@ class FacultyDashboardController extends Controller
         $todaysSessionStatuses = $facultyRecord === null ? collect() : RoomSession::query()
             ->where('faculty_id', $facultyRecord->id)
             ->whereNotNull('class_session_id')
-            ->whereDate('started_at', now()->toDateString())
+            ->onDay(now())
             ->get(['class_session_id', 'status'])
             ->groupBy('class_session_id')
             ->map(fn ($sessions) => $sessions->pluck('status'));

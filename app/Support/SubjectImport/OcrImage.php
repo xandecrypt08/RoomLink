@@ -61,8 +61,10 @@ class OcrImage
             }
         }
 
-        $cleaned = tempnam(sys_get_temp_dir(), 'ocr').'.png';
-        imagepng($this->toImage($ink, $width, $height), $cleaned);
+        // A plain greyscale bitmap (PGM), which Tesseract reads directly:
+        // white paper, black ink, one byte a pixel.
+        $cleaned = tempnam(sys_get_temp_dir(), 'ocr').'.pgm';
+        file_put_contents($cleaned, "P5\n{$width} {$height}\n255\n".strtr($ink, ["\0" => "\xFF", "\1" => "\0"]));
 
         return $cleaned;
     }
@@ -176,88 +178,78 @@ class OcrImage
      * Erase runs of ink much longer than a letter. Neighbouring rows (and
      * columns) are merged first, so a border tilted a degree or two still
      * forms one long run.
+     *
+     * The pixel work is done by PHP's string functions (bitwise OR to merge
+     * rows, a regular expression to find long runs) rather than a loop over
+     * every pixel, which took over ten seconds a page.
      */
     private function withoutLines(string $ink, int $width, int $height): string
     {
-        $erase = str_repeat("\0", $width * $height);
-        $spread = 2;
+        // Horizontal borders, row by row.
+        $erase = implode('', $this->longRuns(str_split($ink, $width), intdiv($width, 18)));
 
-        // Horizontal borders.
-        $minRun = intdiv($width, 18);
-
-        for ($y = 0; $y < $height; $y++) {
-            $run = 0;
-
-            for ($x = 0; $x <= $width; $x++) {
-                $dark = false;
-
-                for ($dy = -$spread; $x < $width && $dy <= $spread && ! $dark; $dy++) {
-                    $yy = $y + $dy;
-                    $dark = $yy >= 0 && $yy < $height && $ink[$yy * $width + $x] === "\1";
-                }
-
-                if ($dark) {
-                    $run++;
-                } else {
-                    if ($run >= $minRun) {
-                        for ($xx = $x - $run; $xx < $x; $xx++) {
-                            $erase[$y * $width + $xx] = "\1";
-                        }
-                    }
-
-                    $run = 0;
-                }
-            }
-        }
-
-        // Vertical borders. A short screenshot of a few rows would otherwise
-        // count the strokes of tall letters as lines, so the width sets a floor.
-        $minRun = max(intdiv($height, 30), intdiv($width, 25));
-
-        for ($x = 0; $x < $width; $x++) {
-            $run = 0;
-
-            for ($y = 0; $y <= $height; $y++) {
-                $dark = false;
-
-                for ($dx = -$spread; $y < $height && $dx <= $spread && ! $dark; $dx++) {
-                    $xx = $x + $dx;
-                    $dark = $xx >= 0 && $xx < $width && $ink[$y * $width + $xx] === "\1";
-                }
-
-                if ($dark) {
-                    $run++;
-                } else {
-                    if ($run >= $minRun) {
-                        for ($yy = $y - $run; $yy < $y; $yy++) {
-                            $erase[$yy * $width + $x] = "\1";
-                        }
-                    }
-
-                    $run = 0;
-                }
-            }
-        }
+        // Vertical borders: the same on the image turned on its side. A short
+        // screenshot of a few rows would otherwise count the strokes of tall
+        // letters as lines, so the width sets a floor.
+        $columns = $this->longRuns(str_split($this->transposed($ink, $width, $height), $height), max(intdiv($height, 30), intdiv($width, 25)));
+        $erase |= $this->transposed(implode('', $columns), $height, $width);
 
         // Keep ink that isn't part of a line: ink AND NOT erase, byte by byte.
         return $ink & ($erase ^ str_repeat("\1", $width * $height));
     }
 
-    private function toImage(string $ink, int $width, int $height): GdImage
+    /**
+     * For each line of pixels, merged with the two on either side, a mask of
+     * the runs of ink at least $minRun long.
+     *
+     * @param  list<string>  $lines
+     * @return list<string>
+     */
+    private function longRuns(array $lines, int $minRun): array
     {
-        $out = imagecreate($width, $height);
-        $white = imagecolorallocate($out, 255, 255, 255);
-        $black = imagecolorallocate($out, 0, 0, 0);
-        imagefill($out, 0, 0, $white);
+        $spread = 2;
+        $count = count($lines);
+        $blank = str_repeat("\0", strlen($lines[0]));
+        $masks = [];
 
-        for ($y = 0; $y < $height; $y++) {
-            $row = $y * $width;
+        for ($i = 0; $i < $count; $i++) {
+            $merged = $lines[$i];
 
-            for ($x = 0; $x < $width; $x++) {
-                if ($ink[$row + $x] === "\1") {
-                    imagesetpixel($out, $x, $y, $black);
+            for ($d = 1; $d <= $spread; $d++) {
+                if ($i - $d >= 0) {
+                    $merged |= $lines[$i - $d];
+                }
+
+                if ($i + $d < $count) {
+                    $merged |= $lines[$i + $d];
                 }
             }
+
+            $mask = $blank;
+
+            if ($minRun > 0 && preg_match_all('/\x01{'.$minRun.',}/', $merged, $runs, PREG_OFFSET_CAPTURE)) {
+                foreach ($runs[0] as [$run, $offset]) {
+                    $mask = substr_replace($mask, str_repeat("\1", strlen($run)), $offset, strlen($run));
+                }
+            }
+
+            $masks[] = $mask;
+        }
+
+        return $masks;
+    }
+
+    /**
+     * The pixels turned on their side, so columns become rows. Only ink is
+     * moved; most of a page is blank.
+     */
+    private function transposed(string $pixels, int $width, int $height): string
+    {
+        $out = str_repeat("\0", $width * $height);
+
+        for ($offset = strpos($pixels, "\1"); $offset !== false; $offset = strpos($pixels, "\1", $offset + 1)) {
+            $y = intdiv($offset, $width);
+            $out[($offset - $y * $width) * $height + $y] = "\1";
         }
 
         return $out;

@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Models\RoomSession;
 use App\Notifications\SessionEndedAutomatically;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Ends sessions faculty forgot to end, so their rooms are released and the
@@ -25,6 +26,18 @@ class EndForgottenSessions
     public const REASON = 'Ended automatically because it was not ended by the faculty member.';
 
     public function __construct(private EndRoomSession $endRoomSession) {}
+
+    /**
+     * Pages that need rooms up to date (the admin dashboard, a QR scan) call
+     * this. The scheduler already runs the check every five minutes, so here
+     * it runs at most once a minute instead of on every page load.
+     *
+     * @return int how many sessions were ended
+     */
+    public function handleAtMostOnceAMinute(): int
+    {
+        return Cache::add('roomlink:end-forgotten-sessions', true, 60) ? $this->handle() : 0;
+    }
 
     /**
      * @return int how many sessions were ended

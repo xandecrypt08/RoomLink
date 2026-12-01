@@ -57,7 +57,7 @@ class DashboardController extends Controller
      */
     private function liveSummary(): array
     {
-        app(EndForgottenSessions::class)->handle();
+        app(EndForgottenSessions::class)->handleAtMostOnceAMinute();
 
         $now = now();
         $rooms = Room::with('floor.building.campus')->orderBy('room_name')->get();
