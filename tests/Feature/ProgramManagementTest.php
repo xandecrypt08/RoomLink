@@ -261,10 +261,17 @@ class ProgramManagementTest extends TestCase
         $program = Program::factory()->create();
         Subject::create(['subject_code' => 'XX-1', 'subject_name' => 'Unassigned']);
 
+        // Subjects without a program have a tab of their own.
         $this->actingAs($this->admin)
             ->get(route('curriculum.index'))
             ->assertSee('id="program-'.$program->id.'"', false)
-            ->assertSee('id="program-none"', false);
+            ->assertSee(route('curriculum.index', ['college' => 'none']), false)
+            ->assertDontSee('id="program-none"', false);
+
+        $this->actingAs($this->admin)
+            ->get(route('curriculum.index', ['college' => 'none']))
+            ->assertSee('id="program-none"', false)
+            ->assertSee('XX-1');
     }
 
     public function test_the_sidebar_menu_leads_from_colleges_to_programs(): void
@@ -276,6 +283,6 @@ class ProgramManagementTest extends TestCase
             ->get(route('admin.dashboard'))
             ->assertOk()
             ->assertSeeInOrder(['College of Education', 'BEED', 'College of Arts and Sciences', 'BSIT', 'College of Management and Entrepreneurship', 'BSTM'])
-            ->assertSee('href="'.route('curriculum.index').'#program-'.$bsit->id.'"', false);
+            ->assertSee('href="'.route('curriculum.index', ['program' => $bsit->id]).'#program-'.$bsit->id.'"', false);
     }
 }

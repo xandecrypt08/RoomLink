@@ -50,7 +50,7 @@
             });
         });
 
-        count.textContent = (text === '' ? '' : found + ' of ') + total + ' registered faculty member' + (total === 1 ? '' : 's');
+        count.textContent = (text === '' ? '' : found + ' of ') + total + ' faculty member' + (total === 1 ? '' : 's');
 
         if (noResults) {
             noResults.hidden = text === '' || found > 0;

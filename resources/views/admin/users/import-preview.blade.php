@@ -47,7 +47,7 @@
 
     @csrf
 
-    <input type="hidden" name="department" value="{{ $department }}">
+    <input type="hidden" name="program_id" value="{{ $program?->id }}">
 
     <div class="content-card">
 
@@ -57,8 +57,8 @@
                 <h2>Review and create accounts</h2>
                 <span class="table-count">
                     {{ $newCount }} new · {{ $existingCount }} already {{ $existingCount === 1 ? 'has an account' : 'have accounts' }}
-                    @if($department)
-                        · {{ $department }}
+                    @if($program)
+                        · {{ $program->program_code }}
                     @endif
                 </span>
             </div>

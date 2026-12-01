@@ -25,6 +25,8 @@
 
     function filter() {
         var text = search.value.trim().toLowerCase();
+
+        page.classList.toggle('is-searching', text !== '');
         var all = [];
         var shown = [];
 
@@ -92,10 +94,12 @@
         group.scrollIntoView({ block: 'start' });
     }
 
-    program.addEventListener('change', function () {
-        goTo(program.value);
-        program.value = '';
-    });
+    if (program) {
+        program.addEventListener('change', function () {
+            goTo(program.value);
+            program.value = '';
+        });
+    }
 
     page.querySelectorAll('[data-show-program]').forEach(function (button) {
         button.addEventListener('click', function () { goTo(button.dataset.showProgram); });
@@ -112,24 +116,52 @@
         }
     });
 
-    /* Open colleges, kept after saving */
+    /* Year and semester lists fold open and shut; which are open is kept after saving. */
 
-    var colleges = Array.prototype.slice.call(page.querySelectorAll('[data-college]'));
-    var storeKey = 'roomlink-open-colleges';
-    var open = [];
+    var storeKey = 'roomlink-open-terms';
+    var openTerms = [];
 
     try {
-        open = JSON.parse(sessionStorage.getItem(storeKey)) || [];
-    } catch (error) { /* storage is off; colleges start closed */ }
+        openTerms = JSON.parse(sessionStorage.getItem(storeKey)) || [];
+    } catch (error) { /* storage is off; the lists start shut */ }
 
-    colleges.forEach(function (college) {
-        college.open = open.indexOf(college.id) !== -1;
-        college.addEventListener('toggle', function () {
-            try {
-                sessionStorage.setItem(storeKey, JSON.stringify(
-                    colleges.filter(function (item) { return item.open; }).map(function (item) { return item.id; })
-                ));
-            } catch (error) { /* storage is off */ }
+    function termKey(heading) {
+        return heading.closest('[data-subject-group]').id + '|' + heading.querySelector('[data-term-toggle]').textContent.replace(/\s+/g, ' ').trim();
+    }
+
+    function setOpen(heading, isOpen) {
+        heading.querySelector('[data-term-toggle]').setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+
+        for (var row = heading.nextElementSibling; row && !row.hasAttribute('data-term-heading'); row = row.nextElementSibling) {
+            row.classList.toggle('is-folded', !isOpen);
+        }
+    }
+
+    function remember() {
+        try {
+            sessionStorage.setItem(storeKey, JSON.stringify(
+                Array.prototype.filter.call(page.querySelectorAll('[data-term-heading]'), function (heading) {
+                    return heading.querySelector('[data-term-toggle]').getAttribute('aria-expanded') === 'true';
+                }).map(termKey)
+            ));
+        } catch (error) { /* storage is off */ }
+    }
+
+    page.querySelectorAll('[data-term-heading]').forEach(function (heading) {
+        setOpen(heading, openTerms.indexOf(termKey(heading)) !== -1);
+
+        heading.querySelector('[data-term-toggle]').addEventListener('click', function () {
+            setOpen(heading, this.getAttribute('aria-expanded') !== 'true');
+            remember();
+        });
+    });
+
+    page.querySelectorAll('[data-fold-all]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            page.querySelectorAll('[data-term-heading]').forEach(function (heading) {
+                setOpen(heading, button.dataset.foldAll === 'open');
+            });
+            remember();
         });
     });
 

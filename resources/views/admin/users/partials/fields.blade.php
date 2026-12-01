@@ -145,7 +145,7 @@
     </div>
 
 
-    <div class="form-group">
+    <div class="form-group" data-not-student>
 
         <label for="department">
             Department
@@ -161,6 +161,32 @@
         >
 
         @error('department')
+            <span class="form-error">
+                {{ $message }}
+            </span>
+        @enderror
+
+    </div>
+
+
+    <div class="form-group" data-student-only>
+
+        <label for="program_id">
+            Program
+        </label>
+
+        <select id="program_id" name="program_id">
+            <option value="">Not set</option>
+            @foreach($programs->groupBy(fn ($program) => $program->college?->college_name ?? 'Other programs') as $collegeName => $collegePrograms)
+                <optgroup label="{{ $collegeName }}">
+                    @foreach($collegePrograms as $program)
+                        <option value="{{ $program->id }}" @selected((string) old('program_id', $user->program_id ?? '') === (string) $program->id)>{{ $program->program_code }} · {{ $program->program_name }}</option>
+                    @endforeach
+                </optgroup>
+            @endforeach
+        </select>
+
+        @error('program_id')
             <span class="form-error">
                 {{ $message }}
             </span>
@@ -253,8 +279,13 @@
 
         // A linked faculty account shows the faculty record's details, which can't be changed here.
         // A student's email is their student ID at the university's domain.
+        var studentOnly = document.querySelector('[data-student-only]');
+        var notStudent = document.querySelector('[data-not-student]');
+
         function sync() {
             facultyOnly.hidden = role.value !== 'faculty';
+            studentOnly.hidden = role.value !== 'student';
+            notStudent.hidden = role.value === 'student';
 
             var option = record.selectedOptions[0];
             var details = role.value === 'faculty' && option && option.dataset.details ? JSON.parse(option.dataset.details) : null;
@@ -287,6 +318,7 @@
 
             // Editing keeps the record the account was linked to, if any.
             record.value = isNew ? '' : (Array.prototype.find.call(record.options, function (item) { return item.defaultSelected; }) || { value: '' }).value;
+            document.getElementById('program_id').value = isNew ? '' : (Array.prototype.find.call(document.getElementById('program_id').options, function (item) { return item.defaultSelected; }) || { value: '' }).value;
             sync();
         }
 

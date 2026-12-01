@@ -272,7 +272,7 @@
     <div class="classroom-head">
         <div>
             <h2>Equipment</h2>
-            <p>What a room can have, such as a projector or air conditioning. Tick it on any room; click one here to rename or delete it.</p>
+            <p>What a room can have.</p>
         </div>
 
         <button type="button" class="btn btn-secondary" data-open="facility" data-title="Add Equipment">+ Equipment</button>

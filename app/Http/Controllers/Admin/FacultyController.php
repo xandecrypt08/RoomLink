@@ -55,10 +55,29 @@ class FacultyController extends Controller
             ])
             ->values();
 
+        $unassigned = $byUnit->get(0, collect());
+
+        // One tab per college, plus one for faculty not in a unit yet.
+        $tabs = $colleges->map(fn (array $section) => [
+            'key' => (string) $section['college']->id,
+            'label' => $section['college']->college_code,
+            'title' => $section['college']->college_name,
+            'count' => $section['units']->sum(fn (array $unit) => $unit['faculties']->count()),
+        ]);
+
+        if ($unassigned->isNotEmpty()) {
+            $tabs->push(['key' => 'none', 'label' => 'Not in a unit yet', 'title' => 'Faculty not in a unit yet', 'count' => $unassigned->count()]);
+        }
+
+        $tab = $tabs->pluck('key')->contains((string) $request->query('college')) ? (string) $request->query('college') : $tabs->first()['key'] ?? null;
+        $shown = $colleges->filter(fn (array $section) => (string) $section['college']->id === $tab)->values();
+
         return view('admin.faculties.index', [
-            'colleges' => $colleges,
-            'unassigned' => $byUnit->get(0, collect()),
-            'total' => $faculties->count(),
+            'tabs' => $tabs,
+            'tab' => $tab,
+            'colleges' => $shown,
+            'unassigned' => $tab === 'none' ? $unassigned : collect(),
+            'total' => $tabs->firstWhere('key', $tab)['count'] ?? 0,
             'search' => (string) $request->input('search'),
         ]);
     }
@@ -118,7 +137,7 @@ class FacultyController extends Controller
         });
 
         return redirect()
-            ->to(route('faculties.index').'#unit-'.($faculty->department_id ?? 'none'))
+            ->to($this->unitUrl($faculty))
             ->with('success', "Faculty member created with a login account: they sign in with {$faculty->email} and their last name, {$faculty->last_name}, as the password.");
     }
 
@@ -170,7 +189,7 @@ class FacultyController extends Controller
         $faculty->update($validated);
 
         return redirect()
-            ->to(route('faculties.index').'#unit-'.($faculty->department_id ?? 'none'))
+            ->to($this->unitUrl($faculty))
             ->with('success', 'Faculty member updated successfully.'.($faculty->user_id ? ' Their login account was updated to match.' : ''));
     }
 
@@ -236,5 +255,15 @@ class FacultyController extends Controller
     private function departments(): EloquentCollection
     {
         return Department::with('college')->inListOrder()->get();
+    }
+
+    /**
+     * The Faculty page on the member's college tab, at their unit.
+     */
+    private function unitUrl(Faculty $faculty): string
+    {
+        $college = $faculty->department_id ? Department::whereKey($faculty->department_id)->value('college_id') : null;
+
+        return route('faculties.index', ['college' => $college ?? 'none']).'#unit-'.($faculty->department_id ?? 'none');
     }
 }

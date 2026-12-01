@@ -42,7 +42,7 @@ class StudentImportController extends Controller
     {
         $validated = $request->validate([
             'document' => ['required', 'file', 'max:'.DocumentText::MAX_KILOBYTES, 'mimes:'.implode(',', DocumentText::EXTENSIONS)],
-            'department' => ['nullable', 'string', 'max:150'],
+            'program_id' => ['nullable', 'integer', 'exists:programs,id'],
         ], [
             'document.mimes' => 'Upload a PDF, Excel (.xlsx or .csv), Word (.docx), text file, or a photo (JPG, PNG, WEBP).',
             'document.max' => 'The file must be '.intdiv(DocumentText::MAX_KILOBYTES, 1024).' MB or smaller.',
@@ -67,7 +67,7 @@ class StudentImportController extends Controller
         }
 
         return $this->review(collect($found), [
-            'department' => $validated['department'] ?? null,
+            'program_id' => $validated['program_id'] ?? null,
             'fileName' => $request->file('document')->getClientOriginalName(),
             'pages' => $extracted->pages,
             'usedOcr' => $extracted->usedOcr,
@@ -81,7 +81,7 @@ class StudentImportController extends Controller
     public function store(Request $request): View|RedirectResponse
     {
         $validator = validator($request->all(), [
-            'department' => ['nullable', 'string', 'max:150'],
+            'program_id' => ['nullable', 'integer', 'exists:programs,id'],
             'rows' => ['required', 'array'],
             'rows.*.import' => ['nullable', 'boolean'],
             'rows.*.student_id' => ['required_with:rows.*.import', 'nullable', 'string', 'max:50', 'regex:/^[A-Za-z0-9-]+$/'],
@@ -103,11 +103,12 @@ class StudentImportController extends Controller
             }
 
             return $this->review($this->submittedRows($request), [
-                'department' => $request->input('department'),
+                'program_id' => $request->input('program_id'),
             ])->withErrors($validator);
         }
 
         $validated = $validator->validated();
+        $program = filled($validated['program_id'] ?? null) ? Program::find($validated['program_id']) : null;
         $selected = collect($validated['rows'])->filter(fn (array $row) => ! empty($row['import']));
 
         if ($selected->isEmpty()) {
@@ -116,7 +117,7 @@ class StudentImportController extends Controller
                 ->with('error', 'No students were selected, so no accounts were created.');
         }
 
-        [$created, $skipped] = DB::transaction(function () use ($selected, $validated): array {
+        [$created, $skipped] = DB::transaction(function () use ($selected, $program): array {
             $created = 0;
             $skipped = 0;
 
@@ -137,7 +138,8 @@ class StudentImportController extends Controller
                     'first_name' => trim($row['first_name']),
                     'middle_name' => filled($row['middle_name'] ?? null) ? trim($row['middle_name']) : null,
                     'last_name' => trim($row['last_name']),
-                    'department' => $validated['department'] ?? null,
+                    'program_id' => $program?->id,
+                    'department' => $program?->program_code,
                     'role' => 'student',
                     // The first password is the last name; they change it in My Profile.
                     'password' => trim($row['last_name']),
@@ -191,7 +193,7 @@ class StudentImportController extends Controller
 
         return view('admin.users.import-preview', [
             'rows' => $rows,
-            'department' => $details['department'] ?? null,
+            'program' => filled($details['program_id'] ?? null) ? Program::find($details['program_id']) : null,
             'fileName' => $details['fileName'] ?? 'your list',
             'pages' => $details['pages'] ?? 1,
             'usedOcr' => $details['usedOcr'] ?? false,

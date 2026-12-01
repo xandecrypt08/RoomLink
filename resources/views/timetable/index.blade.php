@@ -42,8 +42,16 @@
     <label>{{ $types[$type] }}
         <select name="id" onchange="this.form.submit()">
             <option value="">Choose a {{ mb_strtolower($type === 'faculty' ? 'faculty member' : $types[$type]) }}</option>
-            @foreach($options as $optionId => $optionName)
-                <option value="{{ $optionId }}" {{ $id === $optionId ? 'selected' : '' }}>{{ $optionName }}</option>
+            @foreach($groups as $groupName => $options)
+                @if($groupName !== '')
+                    <optgroup label="{{ $groupName }}">
+                @endif
+                @foreach($options as $optionId => $optionName)
+                    <option value="{{ $optionId }}" {{ $id === $optionId ? 'selected' : '' }}>{{ $optionName }}</option>
+                @endforeach
+                @if($groupName !== '')
+                    </optgroup>
+                @endif
             @endforeach
         </select>
     </label>

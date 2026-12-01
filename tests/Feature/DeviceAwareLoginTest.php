@@ -28,7 +28,7 @@ class DeviceAwareLoginTest extends TestCase
             ->get(route('login'))
             ->assertOk()
             ->assertSee('FACULTY &amp; STUDENTS', false)
-            ->assertSee('Administrators: please sign in from a computer.');
+            ->assertDontSee('Administrators: please sign in from a computer.');
     }
 
     public function test_login_screen_is_for_administrators_and_faculty_on_a_computer(): void
@@ -37,7 +37,7 @@ class DeviceAwareLoginTest extends TestCase
             ->get(route('login'))
             ->assertOk()
             ->assertSee('ADMINISTRATORS &amp; FACULTY', false)
-            ->assertSee('Faculty and students can also sign in on their phones.');
+            ->assertDontSee('Faculty and students can also sign in on their phones.');
     }
 
     public function test_administrators_cannot_sign_in_on_a_phone(): void
@@ -162,6 +162,6 @@ class DeviceAwareLoginTest extends TestCase
             ->assertOk()
             ->assertSee('Forgot password?')
             ->assertSee('data-forgot-dialog', false)
-            ->assertSeeInOrder(['IT Support Office', 'last name', 'My Profile']);
+            ->assertSeeInOrder(['IT Support Office', 'last name', 'My Profile', 'Never share your password. The staff will never ask for it.']);
     }
 }

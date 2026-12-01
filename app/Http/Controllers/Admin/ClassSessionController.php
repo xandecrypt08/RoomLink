@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AcademicTerm;
 use App\Models\ClassSession;
 use App\Models\Faculty;
+use App\Models\Program;
 use App\Models\Room;
 use App\Models\Section;
 use App\Models\Subject;
@@ -43,7 +44,8 @@ class ClassSessionController extends Controller
                 ->orderByDesc('school_year')
                 ->orderByDesc('semester')
                 ->get(),
-            'sections' => Section::withCount(['classSessions' => fn ($query) => $query->inTerm(SelectedTerm::get())])->orderBy('section_name')->get(),
+            'sections' => Section::with('program.college')->withCount(['classSessions' => fn ($query) => $query->inTerm(SelectedTerm::get())])->orderBy('section_name')->get(),
+            'sectionPrograms' => Program::with('college')->inListOrder()->get(),
             'subjects' => Subject::orderBy('subject_code')->get(['id', 'subject_code', 'subject_name']),
             'faculties' => Faculty::orderBy('last_name')->orderBy('first_name')->get(),
             'rooms' => Room::with('floor.building')->orderBy('room_name')->get(),

@@ -42,7 +42,7 @@
 
                                     @foreach($groupPrograms as $program)
                                         <li>
-                                            <a href="{{ route('curriculum.index') }}#program-{{ $program->id }}" title="{{ $program->program_name }}">{{ $program->program_code }}</a>
+                                            <a href="{{ route('curriculum.index', ['program' => $program->id]) }}#program-{{ $program->id }}" title="{{ $program->program_name }}">{{ $program->program_code }}</a>
                                         </li>
                                     @endforeach
                                 @endforeach
