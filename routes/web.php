@@ -118,6 +118,13 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->group(function () {
     Route::post('/rooms/{room}/maintenance', [RoomMaintenanceController::class, 'store'])
         ->name('rooms.maintenance.store');
 
+    /* Maintenance history can be deleted, one record or all the finished ones shown. */
+    Route::delete('/reports/maintenance', [ReportController::class, 'clearMaintenance'])
+        ->name('reports.maintenance.clear');
+
+    Route::delete('/maintenance/{maintenance}', [ReportController::class, 'destroyMaintenance'])
+        ->name('maintenance.destroy');
+
     Route::delete('/rooms/{room}/maintenance', [RoomMaintenanceController::class, 'destroy'])
         ->name('rooms.maintenance.destroy');
 

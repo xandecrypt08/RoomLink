@@ -213,7 +213,7 @@
 
                                             <button type="button" class="action-edit" data-open="room" data-title="Edit {{ $room->room_name }}" data-record="{{ $room->id }}" data-values="{{ json_encode($roomValues) }}" @if($editRoomId === $room->id) data-open-now @endif>Edit</button>
 
-                                            <form method="POST" action="{{ route('rooms.destroy', $room) }}" onsubmit="return confirm('Delete this room?');">
+                                            <form method="POST" action="{{ route('rooms.destroy', $room) }}" onsubmit="return confirm('Delete this room? Its maintenance history and issue reports are deleted too. A room with class schedules or session history can\'t be deleted.');">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="action-delete">Delete</button>

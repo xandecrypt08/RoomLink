@@ -12,11 +12,35 @@
     </div>
 </div>
 
+@if(session('success'))
+    <div class="alert alert-success no-print">{{ session('success') }}</div>
+@endif
+
+@if(session('error'))
+    <div class="alert alert-error no-print">{{ session('error') }}</div>
+@endif
+
 @include('admin.reports.partials.filters', ['route' => 'reports.maintenance'])
 
 <div class="content-card">
 
-    <div class="table-toolbar"><div><h2>{{ $type === 'issues' ? 'Issues' : 'Maintenance' }}</h2><span class="table-count">{{ $records->total() }} {{ Str::plural('record', $records->total()) }}</span></div></div>
+    <div class="table-toolbar">
+        <div><h2>{{ $type === 'issues' ? 'Issues' : 'Maintenance' }}</h2><span class="table-count">{{ $records->total() }} {{ Str::plural('record', $records->total()) }}</span></div>
+
+        {{-- Clear the finished records these filters show; rooms still under maintenance keep theirs. --}}
+        @if($type === 'maintenance' && $clearable > 0)
+            <form method="POST" action="{{ route('reports.maintenance.clear') }}" class="no-print" onsubmit="return confirm('Delete the {{ $clearable }} finished maintenance {{ Str::plural('record', $clearable) }} shown? This can\'t be undone.');">
+                @csrf
+                @method('DELETE')
+                @foreach(request()->except(['page', 'export']) as $name => $value)
+                    @if(! is_array($value))
+                        <input type="hidden" name="{{ $name }}" value="{{ $value }}">
+                    @endif
+                @endforeach
+                <button type="submit" class="btn btn-delete">Clear history ({{ $clearable }})</button>
+            </form>
+        @endif
+    </div>
 
     @if($records->isEmpty())
         <div class="empty-state">
@@ -53,7 +77,7 @@
     @else
         <div class="table-responsive">
             <table class="roomlink-table">
-                <thead><tr><th>Classroom</th><th>Reason</th><th>Started</th><th>Status</th><th>Restored</th></tr></thead>
+                <thead><tr><th>Classroom</th><th>Reason</th><th>Started</th><th>Status</th><th>Restored</th><th></th></tr></thead>
                 <tbody>
                     @foreach($records as $maintenance)
                         <tr>
@@ -75,6 +99,15 @@
                             <td>
                                 <div class="table-primary">{{ $maintenance->ended_at?->format('M j, Y g:i A') ?? '—' }}</div>
                                 <div class="table-secondary">{{ $maintenance->ender?->full_name }}</div>
+                            </td>
+                            <td class="no-print">
+                                @if($maintenance->ended_at)
+                                    <form method="POST" action="{{ route('maintenance.destroy', $maintenance) }}" onsubmit="return confirm('Delete this maintenance record?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="action-delete">Delete</button>
+                                    </form>
+                                @endif
                             </td>
                         </tr>
                     @endforeach

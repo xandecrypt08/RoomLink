@@ -8,6 +8,7 @@ use App\Support\SelectedTerm;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class RoomController extends Controller
@@ -133,14 +134,13 @@ class RoomController extends Controller
             ->with('success', 'Room updated successfully.');
     }
 
+    /**
+     * Delete a room, with its maintenance history and issue reports (and
+     * their photos). A room with class schedules or session history is kept,
+     * since reports are built on those.
+     */
     public function destroy(Room $room)
     {
-        if ($room->issues()->exists() || $room->maintenances()->exists()) {
-            return redirect()
-                ->route('classrooms.index')
-                ->with('error', 'This room cannot be deleted because it has issue reports or maintenance history.');
-        }
-
         if ($room->classSessions()->exists() || $room->roomSessions()->exists()) {
             return redirect()
                 ->route('classrooms.index')
@@ -150,9 +150,16 @@ class RoomController extends Controller
                 );
         }
 
-        $room->facilities()->detach();
+        $photos = $room->issues()->whereNotNull('photo')->pluck('photo');
 
-        $room->delete();
+        DB::transaction(function () use ($room): void {
+            $room->maintenances()->delete();
+            $room->issues()->delete();
+            $room->facilities()->detach();
+            $room->delete();
+        });
+
+        Storage::disk('local')->delete($photos->all());
 
         return redirect()
             ->route('classrooms.index')
