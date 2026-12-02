@@ -30,6 +30,7 @@ use App\Http\Controllers\Faculty\ClassNotHeldController;
 use App\Http\Controllers\Faculty\ClassroomSessionController;
 use App\Http\Controllers\Faculty\ClassroomTransferController;
 use App\Http\Controllers\Faculty\FacultyDashboardController;
+use App\Http\Controllers\Faculty\MyClassController;
 use App\Http\Controllers\Faculty\MyScheduleController;
 use App\Http\Controllers\Faculty\RoomIssueController as FacultyRoomIssueController;
 use App\Http\Controllers\Faculty\RoomSelectionController;
@@ -116,6 +117,13 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->group(function () {
 
     Route::post('/rooms/{room}/maintenance', [RoomMaintenanceController::class, 'store'])
         ->name('rooms.maintenance.store');
+
+    /* Maintenance history can be deleted, one record or all the finished ones shown. */
+    Route::delete('/reports/maintenance', [ReportController::class, 'clearMaintenance'])
+        ->name('reports.maintenance.clear');
+
+    Route::delete('/maintenance/{maintenance}', [ReportController::class, 'destroyMaintenance'])
+        ->name('maintenance.destroy');
 
     Route::delete('/rooms/{room}/maintenance', [RoomMaintenanceController::class, 'destroy'])
         ->name('rooms.maintenance.destroy');
@@ -334,6 +342,19 @@ Route::middleware(['auth', 'faculty'])->prefix('faculty')->group(function () {
 
     Route::post('/rooms/{room}/start', [ClassroomSessionController::class, 'storeManual'])
         ->name('faculty.rooms.start.store');
+
+    /* Faculty add and edit their own classes on My Schedule */
+    Route::post('/schedule/classes', [MyClassController::class, 'store'])
+        ->name('faculty.classes.store');
+
+    Route::post('/schedule/classes/check', [MyClassController::class, 'check'])
+        ->name('faculty.classes.check');
+
+    Route::put('/schedule/classes/{classSession}', [MyClassController::class, 'update'])
+        ->name('faculty.classes.update');
+
+    Route::delete('/schedule/classes/{classSession}', [MyClassController::class, 'destroy'])
+        ->name('faculty.classes.destroy');
 
     /* Class not held (RLNK-25) */
     Route::get('/schedules/{classSession}/not-held', [ClassNotHeldController::class, 'create'])

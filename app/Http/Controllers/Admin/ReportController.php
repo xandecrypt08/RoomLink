@@ -12,7 +12,9 @@ use App\Models\RoomSession;
 use App\Support\Reports\CsvExport;
 use App\Support\Reports\ReportFilters;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -76,7 +78,36 @@ class ReportController extends Controller
             ...$this->filterOptions($filters),
             'type' => $type,
             'records' => $records->paginate($this->rowsPerPage($request))->withQueryString(),
+            'clearable' => $type === 'maintenance' ? $this->maintenances($filters)->whereNotNull('ended_at')->count() : 0,
         ]);
+    }
+
+    /**
+     * Delete one finished maintenance record. A room still under maintenance
+     * is restored from its page first.
+     */
+    public function destroyMaintenance(RoomMaintenance $maintenance): RedirectResponse
+    {
+        if ($maintenance->ended_at === null) {
+            return back()->with('error', 'This room is still under maintenance. Restore it before deleting the record.');
+        }
+
+        $maintenance->delete();
+
+        return back()->with('success', 'Maintenance record deleted.');
+    }
+
+    /**
+     * Delete every finished maintenance record the filters show.
+     */
+    public function clearMaintenance(Request $request): RedirectResponse
+    {
+        $filters = ReportFilters::fromRequest($request);
+        $ids = $this->maintenances($filters)->whereNotNull('ended_at')->pluck('id');
+
+        RoomMaintenance::whereKey($ids)->delete();
+
+        return back()->with('success', $ids->count().' '.Str::plural('maintenance record', $ids->count()).' deleted.');
     }
 
     private const SESSION_DETAILS = ['room.floor.building.campus', 'faculty', 'classSession.subject', 'classSession.section'];

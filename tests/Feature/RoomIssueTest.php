@@ -256,13 +256,82 @@ class RoomIssueTest extends TestCase
             ->assertSessionHasErrors('room_issue_id');
     }
 
-    public function test_a_room_with_issues_cannot_be_deleted(): void
+    public function test_a_room_is_deleted_with_its_issue_reports_and_maintenance_history(): void
     {
-        RoomIssue::factory()->create(['room_id' => $this->room->id]);
+        Storage::fake('local');
+        Storage::disk('local')->put('issue-photos/broken.jpg', 'photo');
+        $issue = RoomIssue::factory()->create(['room_id' => $this->room->id, 'photo' => 'issue-photos/broken.jpg']);
+        $this->room->startMaintenance('Painting', $issue);
+        $this->room->endMaintenance();
+        $this->room->startMaintenance('Rewiring');
+
+        $this->actingAs($this->admin)
+            ->delete(route('rooms.destroy', $this->room))
+            ->assertSessionHas('success', 'Room deleted successfully.');
+
+        $this->assertModelMissing($this->room);
+        $this->assertModelMissing($issue);
+        $this->assertDatabaseCount('room_maintenances', 0);
+        Storage::disk('local')->assertMissing('issue-photos/broken.jpg');
+    }
+
+    public function test_a_room_with_class_schedules_is_still_kept(): void
+    {
+        ClassSession::factory()->create(['room_id' => $this->room->id]);
+        $this->room->startMaintenance('Painting');
 
         $this->actingAs($this->admin)->delete(route('rooms.destroy', $this->room))->assertSessionHas('error');
 
         $this->assertModelExists($this->room);
+        $this->assertDatabaseCount('room_maintenances', 1);
+    }
+
+    public function test_a_finished_maintenance_record_can_be_deleted_but_not_one_still_going(): void
+    {
+        $this->room->startMaintenance('Painting');
+        $this->room->endMaintenance();
+        $finished = RoomMaintenance::sole();
+        $this->room->startMaintenance('Rewiring');
+        $ongoing = RoomMaintenance::whereNull('ended_at')->sole();
+
+        $this->actingAs($this->admin)
+            ->delete(route('maintenance.destroy', $finished))
+            ->assertSessionHas('success', 'Maintenance record deleted.');
+        $this->assertModelMissing($finished);
+
+        $this->actingAs($this->admin)
+            ->delete(route('maintenance.destroy', $ongoing))
+            ->assertSessionHas('error', 'This room is still under maintenance. Restore it before deleting the record.');
+        $this->assertModelExists($ongoing);
+    }
+
+    public function test_maintenance_history_can_be_cleared_for_what_the_filters_show(): void
+    {
+        $other = Room::factory()->create();
+
+        foreach ([$this->room, $other] as $room) {
+            $room->startMaintenance('Painting');
+            $room->endMaintenance();
+        }
+
+        $this->room->startMaintenance('Rewiring');
+
+        $this->actingAs($this->admin)
+            ->get(route('reports.maintenance', ['type' => 'maintenance', 'room' => $this->room->id]))
+            ->assertSee('Clear history (1)');
+
+        $this->actingAs($this->admin)
+            ->delete(route('reports.maintenance.clear'), ['type' => 'maintenance', 'room' => $this->room->id])
+            ->assertSessionHas('success', '1 maintenance record deleted.');
+
+        $this->actingAs($this->admin)
+            ->get(route('reports.maintenance', ['type' => 'maintenance']))
+            ->assertSee('1 maintenance record deleted.');
+
+        // The other room's record and the room still under maintenance are kept.
+        $this->assertSame(1, RoomMaintenance::where('room_id', $other->id)->count());
+        $this->assertSame(1, RoomMaintenance::where('room_id', $this->room->id)->whereNull('ended_at')->count());
+        $this->assertTrue($this->room->fresh()->isUnderMaintenance());
     }
 
     public function test_room_pages_show_the_maintenance_controls(): void

@@ -1,4 +1,4 @@
-/* Class Sessions page: search, and the parts of the class form that depend on each other. */
+/* Class Sessions and My Schedule: search, and the parts of the class form that depend on each other. */
 (function () {
     var page = document.querySelector('[data-session-page]');
 
@@ -36,10 +36,13 @@
         }
     }
 
-    search.addEventListener('input', filter);
-    day.addEventListener('change', filter);
-    status.addEventListener('change', filter);
-    filter();
+    // My Schedule has no search.
+    if (search) {
+        search.addEventListener('input', filter);
+        day.addEventListener('change', filter);
+        status.addEventListener('change', filter);
+        filter();
+    }
 
     /* Class form */
 
@@ -133,7 +136,10 @@
             // The server names the section by its record.
             var found = result.conflicts[name === 'section_name' ? 'section_id' : name] || [];
 
-            field(name).classList.toggle('has-conflict', found.length > 0);
+            if (field(name)) {
+                field(name).classList.toggle('has-conflict', found.length > 0);
+            }
+
             messages = messages.concat(found);
         });
 
@@ -230,6 +236,10 @@
     /* Reading a photo or scan takes a while; show it and prevent a second upload. */
 
     var load = page.querySelector('[data-dialog="load"]');
+
+    if (!load) {
+        return;
+    }
 
     load.querySelector('form').addEventListener('submit', function () {
         var button = load.querySelector('[data-dialog-submit]');

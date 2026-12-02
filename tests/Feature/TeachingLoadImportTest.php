@@ -52,7 +52,7 @@ class TeachingLoadImportTest extends TestCase
             'room_id' => $this->comlab2a->id,
             'day' => 'S',
         ]);
-        ClassSession::factory()->create(['subject_id' => Subject::factory()->create(['subject_code' => 'XX-999'])]);
+        $someoneElses = ClassSession::factory()->create(['subject_id' => Subject::factory()->create(['subject_code' => 'XX-999'])]);
 
         $this->actingAs($this->user)
             ->get(route('faculty.schedule.index'))
@@ -60,7 +60,8 @@ class TeachingLoadImportTest extends TestCase
             ->assertSee('Upload My Teaching Load')
             ->assertSee('IT-109')
             ->assertSee('Saturday')
-            ->assertDontSee('XX-999');
+            // XX-999 is offered in the class form's list of subjects, but its class isn't listed.
+            ->assertDontSee('data-record="'.$someoneElses->id.'"', false);
     }
 
     public function test_the_review_shows_each_class_once_per_day_with_rooms_matched(): void
