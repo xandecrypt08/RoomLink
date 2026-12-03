@@ -1,6 +1,7 @@
 {{--
     "Scan Room QR" (public/js/qr-scanner.js). Reads the room code from the QR
-    and opens the room on the address in use.
+    and opens the room on the address in use: its scan page, or $scanUrl
+    (a relative URL with __CODE__ where the code goes) when given.
 
     On HTTPS (or localhost) the button opens a live camera view that scans
     continuously. Browsers only allow live camera access there, so on plain
@@ -9,7 +10,7 @@
 <div
     class="qr-scanner"
     data-qr-scanner
-    data-scan-url="{{ route('faculty.sessions.scan', ['code' => '__CODE__'], false) }}"
+    data-scan-url="{{ $scanUrl ?? route('faculty.sessions.scan', ['code' => '__CODE__'], false) }}"
 >
     <button type="button" class="btn btn-primary qr-scanner-button" data-qr-live-button hidden>
         <span aria-hidden="true"><x-icon name="scan" /></span>

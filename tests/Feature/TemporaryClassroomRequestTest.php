@@ -327,4 +327,25 @@ class TemporaryClassroomRequestTest extends TestCase
 
         return [$user, $faculty];
     }
+
+    public function test_the_room_is_chosen_by_scanning_its_qr_code(): void
+    {
+        [$requesterUser] = $this->createFacultyMember();
+        $room = Room::factory()->create();
+        $scanUrl = route('faculty.temporary-requests.create', ['code' => '__CODE__'], false);
+
+        $this->actingAs($requesterUser)
+            ->get(route('faculty.temporary-requests.create'))
+            ->assertOk()
+            ->assertSee('data-qr-scanner', false)
+            ->assertSee('data-scan-url="'.e($scanUrl).'"', false)
+            ->assertSee('Type the code instead');
+
+        // The scanner opens the same page with the room's code.
+        $this->actingAs($requesterUser)
+            ->get(route('faculty.temporary-requests.create', ['code' => $room->qr_code]))
+            ->assertOk()
+            ->assertSee($room->room_name)
+            ->assertSee('Scan a Different Room');
+    }
 }
