@@ -325,9 +325,9 @@
                                     <div class="table-secondary">{{ $temporaryRequest->decision_note }}</div>
                                 @endif
 
-                                @if($temporaryRequest->isApproved() && ! $temporaryRequest->isExpiredAt($now))
-                                    <div class="table-secondary">
-                                        Scan the QR code in {{ $temporaryRequest->room->room_name }} to start.
+                                @if($temporaryRequest->canStartSessionAt($now))
+                                    <div class="notification-action">
+                                        @include('faculty.temporary-requests.partials.start-session', ['temporaryRequestId' => $temporaryRequest->id])
                                     </div>
                                 @endif
                             </td>

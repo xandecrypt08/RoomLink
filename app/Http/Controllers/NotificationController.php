@@ -2,8 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\TemporaryClassroomRequest;
+use App\Notifications\TemporaryClassroomRequestReviewed;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 /**
@@ -32,7 +36,43 @@ class NotificationController extends Controller
             ->whereIn('id', $unreadIds)
             ->update(['read_at' => now()]);
 
-        return view('notifications.index', compact('notifications', 'unreadIds'));
+        $startableRequestIds = $this->startableRequestIds($request, $notifications->getCollection());
+
+        return view('notifications.index', compact('notifications', 'unreadIds', 'startableRequestIds'));
+    }
+
+    /**
+     * The approved room requests among these notifications that the faculty
+     * member can still start a session with. None while they are in a session.
+     *
+     * @param  Collection<int, DatabaseNotification>  $notifications
+     * @return array<int, int>
+     */
+    private function startableRequestIds(Request $request, Collection $notifications): array
+    {
+        $faculty = $request->user()->faculty;
+
+        if ($faculty === null || $faculty->roomSessions()->active()->exists()) {
+            return [];
+        }
+
+        $requestIds = $notifications
+            ->where('type', TemporaryClassroomRequestReviewed::class)
+            ->where('data.status', 'approved')
+            ->pluck('data.temporary_classroom_request_id')
+            ->filter();
+
+        if ($requestIds->isEmpty()) {
+            return [];
+        }
+
+        return TemporaryClassroomRequest::query()
+            ->with('scheduledClassSession')
+            ->whereKey($requestIds)
+            ->where('requester_id', $faculty->id)
+            ->get()
+            ->filter(fn (TemporaryClassroomRequest $approvedRequest) => $approvedRequest->canStartSessionAt(now()))
+            ->modelKeys();
     }
 
     public function markAllRead(Request $request): RedirectResponse

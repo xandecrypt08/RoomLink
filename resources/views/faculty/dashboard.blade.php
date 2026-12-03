@@ -94,6 +94,14 @@
 </div>
 
 
+{{-- Approved room requests: start the session from here (RLNK-27). --}}
+@foreach($approvedRequests as $approvedRequest)
+    <div class="alert alert-success approved-request-alert">
+        <span>Your request to use <strong>{{ $approvedRequest->room->room_name }}</strong> was approved.</span>
+        @include('faculty.temporary-requests.partials.start-session', ['temporaryRequestId' => $approvedRequest->id])
+    </div>
+@endforeach
+
 {{-- Active Session (RLNK-21/22) --}}
 
 @if($activeSession)

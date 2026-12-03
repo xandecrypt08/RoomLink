@@ -3438,3 +3438,20 @@ tr.is-folded {
 .qr-manual[open] > summary {
     margin-bottom: 12px;
 }
+
+/* Start Session button of an approved room request. */
+.notification-action {
+    margin-top: 8px;
+}
+
+.inline-form {
+    display: inline;
+}
+
+.approved-request-alert {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}

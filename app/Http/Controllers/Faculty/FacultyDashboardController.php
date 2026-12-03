@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Faculty;
 use App\Http\Controllers\Controller;
 use App\Models\ClassSession;
 use App\Models\RoomSession;
+use App\Models\TemporaryClassroomRequest;
 use Illuminate\Support\Facades\Auth;
 
 class FacultyDashboardController extends Controller
@@ -70,6 +71,18 @@ class FacultyDashboardController extends Controller
             ->where('status', 'pending')
             ->count() ?? 0;
 
+        $approvedRequests = $facultyRecord === null || $activeSession !== null
+            ? collect()
+            : $facultyRecord->temporaryClassroomRequests()
+                ->with(['room', 'scheduledClassSession'])
+                ->where('status', 'approved')
+                ->where('created_at', '>=', now()->startOfDay())
+                ->latest('decided_at')
+                ->get()
+                ->filter(fn (TemporaryClassroomRequest $approvedRequest) => $approvedRequest->canStartSessionAt(now()))
+                ->unique('room_id')
+                ->values();
+
         return view('faculty.dashboard', compact(
             'faculty',
             'facultyRecord',
@@ -79,7 +92,8 @@ class FacultyDashboardController extends Controller
             'activeSession',
             'todaysSessionStatuses',
             'heldTodayCount',
-            'pendingRequestCount'
+            'pendingRequestCount',
+            'approvedRequests'
         ));
     }
 }

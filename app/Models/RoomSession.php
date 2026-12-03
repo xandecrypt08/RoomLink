@@ -29,6 +29,9 @@ class RoomSession extends Model
     /** Continued in a new room by a classroom transfer. */
     public const STARTED_VIA_TRANSFER = 'transfer';
 
+    /** Started with the Start Session button of an approved room request. */
+    public const STARTED_VIA_REQUEST = 'request';
+
     protected $fillable = [
         'room_id',
         'faculty_id',
