@@ -47,9 +47,18 @@
     <div class="form-card-header">
         <div>
             <h2>1. Scan Room</h2>
-            <p>Enter the code printed under the room's QR code.</p>
+            <p>Scan the QR code posted in the room you want to use.</p>
         </div>
     </div>
+
+    @include('faculty.partials.qr-scanner', [
+        'label' => $room ? 'Scan a Different Room' : 'Scan Room QR',
+        'scanUrl' => route('faculty.temporary-requests.create', ['code' => '__CODE__'], false),
+    ])
+
+    {{-- For a QR code that is missing or damaged: the code printed under it. --}}
+    <details class="qr-manual" @if($code !== '' && ! $room) open @endif>
+        <summary>QR code missing or damaged? Type the code instead</summary>
 
     <form action="{{ route('faculty.temporary-requests.create') }}" method="GET">
 
@@ -79,6 +88,8 @@
         </div>
 
     </form>
+
+    </details>
 
 </div>
 

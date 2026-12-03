@@ -3422,3 +3422,19 @@ tr.is-folded {
 .reading-card .btn {
     justify-self: start;
 }
+
+/* Room requests: typing the room code is a fallback to scanning it. */
+.qr-manual {
+    margin-top: 16px;
+}
+
+.qr-manual > summary {
+    color: var(--brand);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.qr-manual[open] > summary {
+    margin-bottom: 12px;
+}
