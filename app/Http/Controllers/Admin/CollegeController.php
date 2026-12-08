@@ -33,6 +33,12 @@ class CollegeController extends Controller
 
     public function destroy(College $college): RedirectResponse
     {
+        if ($college->administrators()->exists()) {
+            return redirect()
+                ->route('curriculum.index')
+                ->with('error', 'This college cannot be deleted because it has College Administrator accounts. Delete or reassign them first.');
+        }
+
         if ($college->programs()->exists()) {
             return redirect()
                 ->route('curriculum.index')

@@ -20,9 +20,9 @@ class CopyTermClasses
     /**
      * @return array{copied: int, skipped: list<string>}
      */
-    public function handle(AcademicTerm $from, AcademicTerm $to, ?Faculty $faculty = null): array
+    public function handle(AcademicTerm $from, AcademicTerm $to, ?Faculty $faculty = null, ?int $collegeId = null): array
     {
-        return DB::transaction(function () use ($from, $to, $faculty): array {
+        return DB::transaction(function () use ($from, $to, $faculty, $collegeId): array {
             $copied = 0;
             $skipped = [];
 
@@ -30,6 +30,7 @@ class CopyTermClasses
                 ->inTerm($from)
                 ->where('status', 'active')
                 ->when($faculty, fn ($query) => $query->where('faculty_id', $faculty->id))
+                ->when($collegeId, fn ($query) => $query->forCollege($collegeId))
                 ->orderedByWeek()
                 ->get();
 

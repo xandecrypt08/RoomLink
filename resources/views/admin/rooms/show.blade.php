@@ -27,19 +27,21 @@
             Timetable
         </a>
 
-        <a
-            href="{{ route('rooms.qr', $room) }}"
-            class="btn-secondary"
-        >
-            View QR
-        </a>
+        @can('administer-system')
+            <a
+                href="{{ route('rooms.qr', $room) }}"
+                class="btn-secondary"
+            >
+                View QR
+            </a>
 
-        <a
-            href="{{ route('rooms.edit', $room) }}"
-            class="btn-primary"
-        >
-            Edit Room
-        </a>
+            <a
+                href="{{ route('rooms.edit', $room) }}"
+                class="btn-primary"
+            >
+                Edit Room
+            </a>
+        @endcan
 
         <a
             href="{{ route('classrooms.index') }}"
@@ -317,12 +319,15 @@
 
                         </div>
 
-                        <a
-                            href="{{ route('schedules.edit', $session) }}"
-                            class="btn-secondary"
-                        >
-                            Edit
-                        </a>
+                        {{-- A College Administrator edits their college's classes only. --}}
+                        @if($session->isVisibleTo(auth()->user()))
+                            <a
+                                href="{{ route('schedules.edit', $session) }}"
+                                class="btn-secondary"
+                            >
+                                Edit
+                            </a>
+                        @endif
 
                     </div>
 
@@ -378,12 +383,14 @@
 
             <br>
 
-            <a
-                href="{{ route('rooms.qr', $room) }}"
-                class="btn-primary"
-            >
-                Open QR Code
-            </a>
+            @can('administer-system')
+                <a
+                    href="{{ route('rooms.qr', $room) }}"
+                    class="btn-primary"
+                >
+                    Open QR Code
+                </a>
+            @endcan
 
         </div>
 

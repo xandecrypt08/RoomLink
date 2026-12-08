@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Building;
 use App\Models\Campus;
 use App\Models\Facility;
+use App\Models\Room;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -25,7 +26,12 @@ class ClassroomController extends Controller
             'buildings.floors.rooms.facilities' => fn ($query) => $query->orderBy('facility_name'),
         ])->orderBy('campus_name')->get();
 
+        $user = $request->user();
+
         return view('admin.classrooms.index', [
+            // A College Administrator restores only rooms their classes use.
+            'canManageAllRooms' => ! $user->isCollegeAdmin(),
+            'managedRoomIds' => $user->isCollegeAdmin() ? Room::usedByCollege((int) $user->college_id)->pluck('id') : collect(),
             'campuses' => $campuses,
             'floors' => $campuses->flatMap(fn (Campus $campus) => $campus->buildings->flatMap(fn (Building $building) => $building->floors)),
             'facilities' => Facility::withCount('rooms')->orderBy('facility_name')->get(),

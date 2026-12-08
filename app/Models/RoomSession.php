@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCollege;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -10,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class RoomSession extends Model
 {
-    use HasFactory;
+    use BelongsToCollege, HasFactory;
 
     public const STATUS_ACTIVE = 'active';
 
@@ -140,5 +141,15 @@ class RoomSession extends Model
 
         return $this->classSession === null
             || $this->classSession->end_time->format('H:i:s') > $moment->format('H:i:s');
+    }
+
+    /**
+     * Sessions of the college's faculty or of the college's classes.
+     */
+    public function scopeForCollege(Builder $query, int $collegeId): void
+    {
+        $query->where(fn (Builder $sessions) => $sessions
+            ->whereHas('faculty', fn (Builder $faculty) => $faculty->forCollege($collegeId))
+            ->orWhereHas('classSession', fn (Builder $class) => $class->forCollege($collegeId)));
     }
 }

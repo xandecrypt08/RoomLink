@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Department;
 use App\Models\Faculty;
 use App\Models\User;
+use App\Rules\InAdminsCollege;
 use App\Support\SelectedTerm;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\RedirectResponse;
@@ -33,18 +34,19 @@ class FacultyController extends Controller
 
     /**
      * Every faculty member, listed by college, group and unit, with those
-     * not in a unit yet last. The list is searched on the page.
+     * not in a unit yet last. The list is searched on the page. A College
+     * Administrator sees their college's faculty only.
      */
     public function index(Request $request): View
     {
-        $faculties = Faculty::withCount(['classSessions' => fn ($query) => $query->inTerm(SelectedTerm::get())])
+        $faculties = Faculty::visibleTo($request->user())->withCount(['classSessions' => fn ($query) => $query->inTerm(SelectedTerm::get())])
             ->orderBy('last_name')
             ->orderBy('first_name')
             ->get();
 
         $byUnit = $faculties->groupBy(fn (Faculty $faculty) => $faculty->department_id ?? 0);
 
-        $colleges = $this->departments()
+        $colleges = $this->departments($request)
             ->groupBy('college_id')
             ->map(fn (Collection $units) => [
                 'college' => $units->first()->college,
@@ -82,9 +84,9 @@ class FacultyController extends Controller
         ]);
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
-        return view('admin.faculties.create', ['departments' => $this->departments()]);
+        return view('admin.faculties.create', ['departments' => $this->departments($request)]);
     }
 
     /**
@@ -110,9 +112,10 @@ class FacultyController extends Controller
                 ...($accountId === null ? ['unique:users,email'] : []),
             ],
             'contact_number' => self::CONTACT_NUMBER_RULE,
-            'department_id' => 'nullable|integer|exists:departments,id',
+            'department_id' => $this->departmentRule($request),
         ], [
             ...self::CONTACT_NUMBER_MESSAGE,
+            'department_id.required' => 'Choose the faculty unit.',
             'email.required' => 'An email is needed: it is what they sign in with.',
             'employee_id.unique' => 'This employee number is already used by another faculty record or login account.',
             'email.unique' => 'This email is already used by another faculty record or login account.',
@@ -154,11 +157,11 @@ class FacultyController extends Controller
         return view('admin.faculties.show', compact('faculty'));
     }
 
-    public function edit(Faculty $faculty)
+    public function edit(Request $request, Faculty $faculty)
     {
         return view('admin.faculties.edit', [
             'faculty' => $faculty,
-            'departments' => $this->departments(),
+            'departments' => $this->departments($request),
         ]);
     }
 
@@ -181,8 +184,8 @@ class FacultyController extends Controller
                 'unique:faculties,email,'.$faculty->id,
             ],
             'contact_number' => self::CONTACT_NUMBER_RULE,
-            'department_id' => 'nullable|integer|exists:departments,id',
-        ], self::CONTACT_NUMBER_MESSAGE);
+            'department_id' => $this->departmentRule($request),
+        ], [...self::CONTACT_NUMBER_MESSAGE, 'department_id.required' => 'Choose the faculty unit.']);
 
         $this->rejectTakenAccountDetails($validated, $faculty->user_id ?? $this->accountToLink($validated['employee_id']));
 
@@ -248,13 +251,30 @@ class FacultyController extends Controller
     }
 
     /**
-     * The faculty units, with their colleges, in list order.
+     * The faculty units the administrator manages, with their colleges, in list order.
      *
      * @return EloquentCollection<int, Department>
      */
-    private function departments(): EloquentCollection
+    private function departments(Request $request): EloquentCollection
     {
-        return Department::with('college')->inListOrder()->get();
+        return Department::with('college')->visibleTo($request->user())->inListOrder()->get();
+    }
+
+    /**
+     * A College Administrator's faculty must be in one of their college's
+     * units, so they stay in the college; the Super Administrator may leave
+     * the unit empty.
+     *
+     * @return list<mixed>
+     */
+    private function departmentRule(Request $request): array
+    {
+        return [
+            $request->user()->isCollegeAdmin() ? 'required' : 'nullable',
+            'integer',
+            'exists:departments,id',
+            new InAdminsCollege(Department::class, $request->user()),
+        ];
     }
 
     /**

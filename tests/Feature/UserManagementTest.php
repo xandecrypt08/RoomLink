@@ -56,7 +56,7 @@ class UserManagementTest extends TestCase
                 ->assertOk()
                 ->assertSee(User::ROLE_PAGES[$role])
                 ->assertViewHas('users', fn ($users) => $users->pluck('id')->all() === [$account->id])
-                ->assertSee(route('users.create', ['role' => $role]));
+                ->assertSee(route('users.create', ['role' => $role === 'admin' ? User::ROLE_COLLEGE_ADMIN : $role]));
 
             $this->assertSame($role === 'faculty', str_contains($response->getContent(), '<th>Faculty Record</th>'));
         }
@@ -176,7 +176,7 @@ class UserManagementTest extends TestCase
         $response = $this->actingAs($this->admin)->post(route('users.store'), $this->accountData([
             'email' => $existing->email,
             'employee_student_id' => $existing->employee_student_id,
-            'role' => 'admin',
+            'role' => User::ROLE_SUPER_ADMIN,
         ]));
 
         $response->assertSessionHasErrors(['email', 'employee_student_id']);
@@ -184,7 +184,7 @@ class UserManagementTest extends TestCase
 
     public function test_the_first_password_keeps_the_last_names_capitals_and_spaces(): void
     {
-        $this->actingAs($this->admin)->post(route('users.store'), $this->accountData(['last_name' => 'Dela Cruz', 'role' => 'admin', 'email' => 'dc@lnu.edu.ph']));
+        $this->actingAs($this->admin)->post(route('users.store'), $this->accountData(['last_name' => 'Dela Cruz', 'role' => User::ROLE_SUPER_ADMIN, 'email' => 'dc@lnu.edu.ph']));
 
         $user = User::where('email', 'dc@lnu.edu.ph')->sole();
         $this->assertTrue(Hash::check('Dela Cruz', $user->password));
@@ -279,7 +279,7 @@ class UserManagementTest extends TestCase
         ]));
 
         $response->assertSessionHasErrors('role');
-        $this->assertSame('admin', $this->admin->fresh()->role);
+        $this->assertSame(User::ROLE_SUPER_ADMIN, $this->admin->fresh()->role);
     }
 
     public function test_admin_can_reset_a_password(): void

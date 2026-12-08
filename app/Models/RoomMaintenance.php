@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCollege;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -11,6 +13,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class RoomMaintenance extends Model
 {
+    use BelongsToCollege;
+
     protected $fillable = [
         'room_id',
         'room_issue_id',
@@ -47,5 +51,13 @@ class RoomMaintenance extends Model
     public function ender(): BelongsTo
     {
         return $this->belongsTo(User::class, 'ended_by');
+    }
+
+    /**
+     * Maintenance of rooms the college's classes use.
+     */
+    public function scopeForCollege(Builder $query, int $collegeId): void
+    {
+        $query->whereHas('room', fn (Builder $room) => $room->usedByCollege($collegeId));
     }
 }

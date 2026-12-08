@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCollege;
 use Database\Factories\DepartmentFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,6 +17,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Department extends Model
 {
+    use BelongsToCollege;
+
     /** @use HasFactory<DepartmentFactory> */
     use HasFactory;
 
@@ -43,5 +46,13 @@ class Department extends Model
     public function scopeInListOrder(Builder $query): void
     {
         $query->orderBy('departments.college_id')->orderBy('departments.id');
+    }
+
+    /**
+     * The college's faculty units.
+     */
+    public function scopeForCollege(Builder $query, int $collegeId): void
+    {
+        $query->where('college_id', $collegeId);
     }
 }

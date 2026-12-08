@@ -19,9 +19,11 @@ class CurriculumController extends Controller
 {
     public function index(Request $request): View
     {
-        $programs = Program::with('college')->withCount('subjects')->inListOrder()->get();
+        $user = $request->user();
 
-        $subjects = Subject::with(['programs' => fn ($query) => $query->inListOrder()])
+        $programs = Program::with('college')->visibleTo($user)->withCount('subjects')->inListOrder()->get();
+
+        $subjects = Subject::visibleTo($user)->with(['programs' => fn ($query) => $query->inListOrder()])
             ->withCount(['classSessions' => fn ($query) => $query->inTerm(SelectedTerm::get())])
             ->orderBy('subject_code')
             ->get();
@@ -46,7 +48,7 @@ class CurriculumController extends Controller
             $subjectGroups->push(['program' => null, 'subjects' => $withoutProgram]);
         }
 
-        $colleges = College::orderBy('id')->get();
+        $colleges = College::visibleTo($user)->orderBy('id')->get();
         $programsByCollege = $programs->groupBy(fn (Program $program) => $program->college_id ?? 0)->toBase();
 
         // One tab per college; programs without a college, and subjects without

@@ -264,8 +264,8 @@
     </div>
     <div class="form-group">
         <label for="section_program">Program</label>
-        <select id="section_program" name="program_id">
-            <option value="">Not set</option>
+        <select id="section_program" name="program_id" @if(auth()->user()->isCollegeAdmin()) required @endif>
+            <option value="">{{ auth()->user()->isCollegeAdmin() ? 'Select program' : 'Not set' }}</option>
             @foreach($sectionPrograms->groupBy(fn ($program) => $program->college?->college_name ?? 'Other programs') as $collegeName => $collegePrograms)
                 <optgroup label="{{ $collegeName }}">
                     @foreach($collegePrograms as $program)

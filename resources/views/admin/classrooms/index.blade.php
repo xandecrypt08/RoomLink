@@ -11,9 +11,15 @@
     <div>
         <span class="page-eyebrow">CAMPUS MANAGEMENT</span>
         <h1 data-campus-title>Campuses</h1>
-        <p>The buildings, floors and rooms of each campus, and the equipment in them.</p>
+        <p>
+            The buildings, floors and rooms of each campus, and the equipment in them.
+            @cannot('administer-system')
+                Only the Super Administrator can change them.
+            @endcannot
+        </p>
     </div>
 
+    @can('administer-system')
     <div class="page-header-actions">
         <button type="button" class="btn btn-secondary" data-open="campus" data-title="Add Campus">+ Campus</button>
 
@@ -25,6 +31,7 @@
             <button type="button" class="btn btn-primary" data-open="rooms" data-title="Add Rooms">+ Rooms</button>
         @endif
     </div>
+    @endcan
 
 </div>
 
@@ -80,6 +87,7 @@
                 </div>
             </div>
 
+            @can('administer-system')
             <div class="table-actions">
                 <button type="button" class="action-view" data-open="building" data-title="Add Building to {{ $campus->campus_name }}" data-values="{{ json_encode(['campus_id' => $campus->id]) }}">+ Building</button>
                 <button type="button" class="action-edit" data-open="campus" data-title="Edit Campus" data-record="{{ $campus->id }}" data-values="{{ json_encode($campus->only(['campus_name', 'campus_code', 'address', 'description'])) }}">Edit</button>
@@ -90,6 +98,7 @@
                     <button type="submit" class="action-delete">Delete</button>
                 </form>
             </div>
+            @endcan
 
         </div>
 
@@ -122,6 +131,7 @@
                     </span>
                 </summary>
 
+                @can('administer-system')
                 <div class="table-actions classroom-building-actions">
 
                     @if($missingFloors !== [])
@@ -141,6 +151,7 @@
                     </form>
 
                 </div>
+                @endcan
 
                 @forelse($building->floors as $floor)
 
@@ -153,6 +164,7 @@
                         <div class="classroom-head">
                             <h3>{{ $floorName }}</h3>
 
+                            @can('administer-system')
                             <div class="table-actions">
                                 <button type="button" class="action-view" data-open="rooms" data-title="Add Rooms to {{ $building->building_name }}, {{ $floorName }}" data-values="{{ json_encode(['floor_id' => $floor->id]) }}">+ Rooms</button>
                                 <button type="button" class="action-edit" data-open="floor" data-title="Edit Floor" data-record="{{ $floor->id }}" data-values="{{ json_encode($floor->only(['building_id', 'floor_number', 'description'])) }}">Edit</button>
@@ -163,6 +175,7 @@
                                     <button type="submit" class="action-delete">Delete</button>
                                 </form>
                             </div>
+                            @endcan
                         </div>
 
                         @if($floor->rooms->isEmpty())
@@ -201,9 +214,11 @@
                                         @endphp
 
                                         <div class="table-actions">
+                                            @can('administer-system')
                                             <a href="{{ route('rooms.qr', $room) }}" class="action-view">QR</a>
+                                            @endcan
 
-                                            @if($room->isUnderMaintenance())
+                                            @if($room->isUnderMaintenance() && ($canManageAllRooms || $managedRoomIds->contains($room->id)))
                                                 <form method="POST" action="{{ route('rooms.maintenance.destroy', $room) }}">
                                                     @csrf
                                                     @method('DELETE')
@@ -211,6 +226,7 @@
                                                 </form>
                                             @endif
 
+                                            @can('administer-system')
                                             <button type="button" class="action-edit" data-open="room" data-title="Edit {{ $room->room_name }}" data-record="{{ $room->id }}" data-values="{{ json_encode($roomValues) }}" @if($editRoomId === $room->id) data-open-now @endif>Edit</button>
 
                                             <form method="POST" action="{{ route('rooms.destroy', $room) }}" onsubmit="return confirm('Delete this room? Its maintenance history and issue reports are deleted too. A room with class schedules or session history can\'t be deleted.');">
@@ -218,6 +234,7 @@
                                                 @method('DELETE')
                                                 <button type="submit" class="action-delete">Delete</button>
                                             </form>
+                                            @endcan
                                         </div>
 
                                     </li>
@@ -253,7 +270,9 @@
             <div class="empty-state-icon"><x-icon name="landmark" /></div>
             <h3>No campuses yet</h3>
             <p>Start with a campus, then add its buildings. Floors are created for you.</p>
-            <button type="button" class="btn btn-primary" data-open="campus" data-title="Add Campus">+ Campus</button>
+            @can('administer-system')
+                <button type="button" class="btn btn-primary" data-open="campus" data-title="Add Campus">+ Campus</button>
+            @endcan
         </div>
     </div>
 
@@ -275,11 +294,17 @@
             <p>What a room can have.</p>
         </div>
 
-        <button type="button" class="btn btn-secondary" data-open="facility" data-title="Add Equipment">+ Equipment</button>
+        @can('administer-system')
+            <button type="button" class="btn btn-secondary" data-open="facility" data-title="Add Equipment">+ Equipment</button>
+        @endcan
     </div>
 
     <div class="program-tags">
         @forelse($facilities as $facility)
+            @cannot('administer-system')
+                <span class="program-tag">{{ $facility->facility_name }} · {{ $facility->rooms_count }} {{ Str::plural('room', $facility->rooms_count) }}</span>
+                @continue
+            @endcannot
             <button
                 type="button"
                 class="program-tag classroom-chip"

@@ -42,9 +42,11 @@ class RoleAccessTest extends TestCase
             'faculty on admin rooms' => ['faculty', '/admin/rooms'],
             'student on admin dashboard' => ['student', '/admin/dashboard'],
             'student on admin rooms' => ['student', '/admin/rooms'],
-            'admin on faculty dashboard' => ['admin', '/faculty/dashboard'],
+            'super admin on faculty dashboard' => ['super_admin', '/faculty/dashboard'],
+            'college admin on faculty dashboard' => ['college_admin', '/faculty/dashboard'],
             'student on faculty dashboard' => ['student', '/faculty/dashboard'],
-            'admin on student dashboard' => ['admin', '/student/dashboard'],
+            'super admin on student dashboard' => ['super_admin', '/student/dashboard'],
+            'college admin on student dashboard' => ['college_admin', '/student/dashboard'],
             'faculty on student dashboard' => ['faculty', '/student/dashboard'],
         ];
     }
@@ -55,7 +57,8 @@ class RoleAccessTest extends TestCase
     public static function roleDashboards(): array
     {
         return [
-            'admin' => ['admin', 'admin.dashboard'],
+            'super admin' => ['super_admin', 'admin.dashboard'],
+            'college admin' => ['college_admin', 'admin.dashboard'],
             'faculty' => ['faculty', 'faculty.dashboard'],
             'student' => ['student', 'student.dashboard'],
         ];

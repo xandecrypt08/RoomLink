@@ -126,7 +126,7 @@ class ReportController extends Controller
      */
     private function maintenances(ReportFilters $filters): Builder
     {
-        return RoomMaintenance::query()
+        return RoomMaintenance::visibleTo(auth()->user())
             ->with(['room.floor.building.campus', 'roomIssue', 'starter', 'ender'])
             ->where('started_at', '<=', $filters->to->endOfDay())
             ->where(fn ($query) => $query->whereNull('ended_at')->orWhere('ended_at', '>=', $filters->from->startOfDay()))
@@ -185,7 +185,9 @@ class ReportController extends Controller
 
     private function inPeriod(Builder $query, ReportFilters $filters, string $column): Builder
     {
+        // A College Administrator reports on their college's sessions and rooms.
         return $query
+            ->visibleTo(auth()->user())
             ->whereBetween($column, [$filters->from->startOfDay(), $filters->to->endOfDay()])
             ->whereHas('room', fn ($rooms) => $filters->applyToRooms($rooms));
     }

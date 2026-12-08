@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -206,5 +207,24 @@ class Room extends Model
     public function isUnderMaintenance(): bool
     {
         return $this->status === 'maintenance';
+    }
+
+    /**
+     * Rooms the college's classes use, in any semester.
+     */
+    public function scopeUsedByCollege(Builder $query, int $collegeId): void
+    {
+        $query->whereHas('classSessions', fn (Builder $class) => $class->forCollege($collegeId));
+    }
+
+    /**
+     * Whether the administrator may handle this room's issues and maintenance:
+     * any room for the Super Administrator, rooms their college's classes use
+     * for a College Administrator.
+     */
+    public function isManagedBy(User $user): bool
+    {
+        return ! $user->isCollegeAdmin()
+            || static::query()->whereKey($this->id)->usedByCollege((int) $user->college_id)->exists();
     }
 }

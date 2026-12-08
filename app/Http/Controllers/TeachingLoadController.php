@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ClassSession;
 use App\Models\Faculty;
+use App\Rules\InAdminsCollege;
 use App\Support\ScheduleImport\TeachingLoadParser;
 use App\Support\ScheduleImport\TeachingLoadReview;
 use App\Support\SelectedTerm;
@@ -49,7 +50,7 @@ class TeachingLoadController extends Controller
     {
         $validated = $request->validate([
             'document' => ['required_without:'.BackgroundReading::FIELD, 'nullable', 'file', 'max:'.DocumentText::MAX_KILOBYTES, 'mimes:'.implode(',', DocumentText::EXTENSIONS)],
-            'faculty_id' => [Rule::requiredIf($request->user()->isAdmin()), 'nullable', 'integer', 'exists:faculties,id'],
+            'faculty_id' => [Rule::requiredIf($request->user()->isAdmin()), 'nullable', 'integer', 'exists:faculties,id', new InAdminsCollege(Faculty::class, $request->user())],
             'mode' => ['required', Rule::in(['add', 'replace'])],
         ], [
             'document.mimes' => 'Upload a PDF, Excel (.xlsx or .csv), Word (.docx), text file, or a photo (JPG, PNG, WEBP).',
@@ -95,7 +96,7 @@ class TeachingLoadController extends Controller
         $routes = $this->routeNames($request);
 
         $validator = validator($request->all(), [
-            'faculty_id' => [Rule::requiredIf($request->user()->isAdmin()), 'nullable', 'integer', 'exists:faculties,id'],
+            'faculty_id' => [Rule::requiredIf($request->user()->isAdmin()), 'nullable', 'integer', 'exists:faculties,id', new InAdminsCollege(Faculty::class, $request->user())],
             'mode' => ['required', Rule::in(['add', 'replace'])],
             'rows' => ['required', 'array'],
             'rows.*.import' => ['nullable', 'boolean'],
@@ -233,7 +234,7 @@ class TeachingLoadController extends Controller
     private function facultyFor(Request $request): ?Faculty
     {
         if ($request->user()->isAdmin()) {
-            return Faculty::find($request->integer('faculty_id'));
+            return Faculty::visibleTo($request->user())->find($request->integer('faculty_id'));
         }
 
         return $request->user()->ensureFacultyRecord();

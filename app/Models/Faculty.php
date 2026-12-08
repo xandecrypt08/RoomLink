@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCollege;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -9,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Faculty extends Model
 {
-    use HasFactory;
+    use BelongsToCollege, HasFactory;
 
     protected $fillable = [
         'user_id',
@@ -150,5 +152,13 @@ class Faculty extends Model
     public function incomingTemporaryClassroomRequests(): HasMany
     {
         return $this->hasMany(TemporaryClassroomRequest::class, 'scheduled_faculty_id');
+    }
+
+    /**
+     * Faculty members in the college's faculty units.
+     */
+    public function scopeForCollege(Builder $query, int $collegeId): void
+    {
+        $query->whereHas('departmentUnit', fn (Builder $unit) => $unit->where('college_id', $collegeId));
     }
 }

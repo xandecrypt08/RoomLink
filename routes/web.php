@@ -94,8 +94,12 @@ Route::middleware('auth')->prefix('profile')->group(function () {
     Route::get('/photos/{user}', [ProfileController::class, 'photo'])->name('profile.photo');
 });
 
-/* Administrator */
-Route::middleware(['auth', 'admin'])->prefix('admin')->group(function () {
+/*
+ * Administrators: the Super Administrator manages everything; a College
+ * Administrator only their college's records (the "college" middleware and
+ * the forCollege scopes) and cannot change campuses, rooms or colleges.
+ */
+Route::middleware(['auth', 'admin', 'college'])->prefix('admin')->group(function () {
 
     Route::get('/dashboard', [DashboardController::class, 'index'])
         ->name('admin.dashboard');
@@ -135,12 +139,11 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->group(function () {
     Route::get('/reports/maintenance', [ReportController::class, 'maintenance'])
         ->name('reports.maintenance');
 
-    Route::post('/academic-terms/{academicTerm}/current', [AcademicTermController::class, 'makeCurrent'])
-        ->name('academic-terms.current');
-
-    /* Classroom Management: campuses, buildings, floors, rooms and facilities on one page */
+    /* Classroom Management: campuses, buildings, floors, rooms and facilities on one page. Every administrator can view them. */
     Route::get('/campuses', [ClassroomController::class, 'index'])
         ->name('classrooms.index');
+
+    Route::resource('rooms', RoomController::class)->only('show');
 
     // Addresses of the separate lists this page replaced.
     Route::get('/classrooms', fn () => redirect()->route('classrooms.index'));
@@ -151,33 +154,35 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->group(function () {
             ->name("{$oldList}.index");
     }
 
-    Route::post('/buildings/{building}/floors', [BuildingController::class, 'createFloors'])
-        ->name('buildings.floors.store');
+    /* Super Administrator only: campuses, buildings, floors, rooms, equipment, colleges and semesters. */
+    Route::middleware('can:administer-system')->group(function () {
+        Route::post('/academic-terms/{academicTerm}/current', [AcademicTermController::class, 'makeCurrent'])
+            ->name('academic-terms.current');
 
-    Route::resource('campuses', CampusController::class)->only(['store', 'update', 'destroy']);
+        Route::post('/buildings/{building}/floors', [BuildingController::class, 'createFloors'])
+            ->name('buildings.floors.store');
 
-    Route::resource('buildings', BuildingController::class)->only(['store', 'update', 'destroy']);
+        Route::resource('campuses', CampusController::class)->only(['store', 'update', 'destroy']);
 
-    Route::resource('floors', FloorController::class)->only(['store', 'update', 'destroy']);
+        Route::resource('buildings', BuildingController::class)->only(['store', 'update', 'destroy']);
 
-    Route::get(
-        '/rooms/{room}/qr/print',
-        [RoomController::class, 'printQr']
-    )->name('rooms.qr.print');
+        Route::resource('floors', FloorController::class)->only(['store', 'update', 'destroy']);
 
-    Route::get(
-        '/rooms/{room}/qr',
-        [RoomController::class, 'qr']
-    )->name('rooms.qr');
+        Route::get('/rooms/{room}/qr/print', [RoomController::class, 'printQr'])
+            ->name('rooms.qr.print');
 
-    Route::post(
-        '/rooms/{room}/qr/regenerate',
-        [RoomController::class, 'regenerateQr']
-    )->name('rooms.qr.regenerate');
+        Route::get('/rooms/{room}/qr', [RoomController::class, 'qr'])
+            ->name('rooms.qr');
 
-    Route::resource('rooms', RoomController::class)->except(['index', 'create']);
+        Route::post('/rooms/{room}/qr/regenerate', [RoomController::class, 'regenerateQr'])
+            ->name('rooms.qr.regenerate');
 
-    Route::resource('facilities', FacilityController::class)->only(['store', 'update', 'destroy']);
+        Route::resource('rooms', RoomController::class)->only(['store', 'edit', 'update', 'destroy']);
+
+        Route::resource('facilities', FacilityController::class)->only(['store', 'update', 'destroy']);
+
+        Route::resource('colleges', CollegeController::class)->only(['store', 'update', 'destroy']);
+    });
 
     Route::resource('faculties', FacultyController::class);
 
@@ -210,8 +215,6 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->group(function () {
         ->name('programs.subjects.update');
 
     Route::resource('programs', ProgramController::class)->only(['store', 'update', 'destroy']);
-
-    Route::resource('colleges', CollegeController::class)->only(['store', 'update', 'destroy']);
 
     /* Sections are managed on the Class Sessions page. */
     Route::get('/sections', fn () => redirect()->route('schedules.index'))

@@ -5,9 +5,10 @@
     College &amp; Unit
 </label>
 
-<select id="department_id" name="department_id">
+{{-- A College Administrator's faculty are always in one of their units. --}}
+<select id="department_id" name="department_id" @if(auth()->user()->isCollegeAdmin()) required @endif>
 
-    <option value="">Not in a unit yet</option>
+    <option value="">{{ auth()->user()->isCollegeAdmin() ? 'Select unit' : 'Not in a unit yet' }}</option>
 
     @foreach($departments->groupBy(fn ($department) => $department->college->college_name.($department->department_group ? ' — '.$department->department_group : '')) as $label => $units)
         <optgroup label="{{ $label }}">

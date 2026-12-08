@@ -89,7 +89,11 @@ class RoomIssueController extends Controller
             'qr_replacement_requested' => $isQrIssue && $request->boolean('qr_replacement_requested'),
         ]);
 
-        Notification::send(User::where('role', 'admin')->where('is_active', true)->get(), new RoomIssueReported($issue));
+        // The Super Administrator, and College Administrators whose classes use the room.
+        $administrators = User::whereIn('role', User::ADMIN_ROLES)->where('is_active', true)->get()
+            ->filter(fn (User $administrator) => $issue->room->isManagedBy($administrator));
+
+        Notification::send($administrators, new RoomIssueReported($issue));
 
         return redirect()
             ->route('faculty.issues.index')

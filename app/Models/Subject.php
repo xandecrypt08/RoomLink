@@ -2,13 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCollege;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Subject extends Model
 {
-    use HasFactory;
+    use BelongsToCollege, HasFactory;
 
     protected $fillable = [
         'subject_code',
@@ -77,5 +79,13 @@ class Subject extends Model
         }
 
         return preg_replace('/\s+/', ' ', $code);
+    }
+
+    /**
+     * Subjects linked to at least one of the college's programs.
+     */
+    public function scopeForCollege(Builder $query, int $collegeId): void
+    {
+        $query->whereHas('programs', fn (Builder $program) => $program->forCollege($collegeId));
     }
 }

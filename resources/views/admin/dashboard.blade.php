@@ -8,12 +8,16 @@
 <div class="dashboard-header">
 
     <div>
-        <span class="dashboard-eyebrow">ROOMLINK ADMINISTRATION</span>
+        <span class="dashboard-eyebrow">{{ auth()->user()->isCollegeAdmin() ? mb_strtoupper(auth()->user()->college?->college_name ?? 'College Administration') : 'ROOMLINK ADMINISTRATION' }}</span>
 
         <h1>Dashboard</h1>
 
         <p>
-            Overview of classroom spaces, schedules, and room operations.
+            @if(auth()->user()->isCollegeAdmin())
+                Every room's status, with your college's classes, sessions, room issues and maintenance.
+            @else
+                Overview of classroom spaces, schedules, and room operations.
+            @endif
         </p>
     </div>
 
