@@ -18,6 +18,7 @@ use App\Http\Controllers\Admin\RoomController;
 use App\Http\Controllers\Admin\RoomIssueController;
 use App\Http\Controllers\Admin\RoomMaintenanceController;
 use App\Http\Controllers\Admin\SectionController;
+use App\Http\Controllers\Admin\SectionStudentImportController;
 use App\Http\Controllers\Admin\StudentImportController;
 use App\Http\Controllers\Admin\SubjectController;
 use App\Http\Controllers\Admin\SubjectImportController;
@@ -221,6 +222,10 @@ Route::middleware(['auth', 'admin', 'college'])->prefix('admin')->group(function
         ->name('sections.index');
 
     Route::resource('sections', SectionController::class)->only(['store', 'update', 'destroy']);
+
+    /* Put students in their sections from a class list (student ID, section). */
+    Route::post('/sections/students/import', [SectionStudentImportController::class, 'store'])
+        ->name('sections.students.import');
 
     /* Import a faculty member's teaching load. Declared before the resource so "import" isn't read as a schedule. */
     Route::get('/schedules/import', [TeachingLoadController::class, 'create'])

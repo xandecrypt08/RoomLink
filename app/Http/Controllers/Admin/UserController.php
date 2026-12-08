@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\College;
 use App\Models\Faculty;
 use App\Models\Program;
+use App\Models\Section;
 use App\Models\User;
 use App\Rules\InAdminsCollege;
 use App\Support\ProfilePhoto;
@@ -49,7 +50,7 @@ class UserController extends Controller
             ->map(fn ($totals) => $totals->sum());
 
         // Faculty are listed by department or unit, students by program.
-        $users = $matching->with(['faculty.departmentUnit.college', 'program', 'college'])
+        $users = $matching->with(['faculty.departmentUnit.college', 'program', 'college', 'sections'])
             ->select('users.*')
             ->when($role === 'admin', fn ($query) => $query->whereIn('users.role', User::ADMIN_ROLES), fn ($query) => $query->where('users.role', $role))
             ->when($role === 'admin', fn ($query) => $query->orderByRaw('users.role = ? desc', [User::ROLE_SUPER_ADMIN]))
@@ -90,6 +91,7 @@ class UserController extends Controller
             'faculties' => $faculties,
             'role' => $role,
             'programs' => $this->programs($request),
+            'sections' => $this->sections($request),
             'roles' => $this->roles($request),
             'colleges' => College::orderBy('college_name')->get(),
         ]);
@@ -101,11 +103,12 @@ class UserController extends Controller
 
         $validated = $this->withStudentProgram($this->withFacultyDetails($request->validate($this->accountRules($request))));
 
-        $user = DB::transaction(function () use ($validated): User {
+        $user = DB::transaction(function () use ($request, $validated): User {
             // The first password is the last name; they change it in My Profile.
             $user = User::create([...$validated, 'password' => $validated['last_name']]);
 
             $this->syncFacultyLink($user, $validated['faculty_id'] ?? null);
+            $this->syncSections($request, $user, $validated['sections'] ?? []);
 
             return $user;
         });
@@ -117,12 +120,13 @@ class UserController extends Controller
 
     public function edit(Request $request, User $user): View
     {
-        $user->load('faculty');
+        $user->load(['faculty', 'sections']);
 
         return view('admin.users.edit', [
             'user' => $user,
             'faculties' => $this->linkableFaculties($request, $user),
             'programs' => $this->programs($request),
+            'sections' => $this->sections($request),
             'roles' => $this->roles($request),
             'colleges' => College::orderBy('college_name')->get(),
         ]);
@@ -142,10 +146,11 @@ class UserController extends Controller
 
         $validated = $this->withStudentProgram($this->withFacultyDetails($validator->validate(), $user));
 
-        DB::transaction(function () use ($user, $validated): void {
+        DB::transaction(function () use ($request, $user, $validated): void {
             $user->update($validated);
 
             $this->syncFacultyLink($user, $validated['faculty_id'] ?? null);
+            $this->syncSections($request, $user, $validated['sections'] ?? []);
         });
 
         return redirect()
@@ -277,6 +282,41 @@ class UserController extends Controller
     }
 
     /**
+     * Sections a student can be put in, by program.
+     *
+     * @return Collection<int, Section>
+     */
+    private function sections(Request $request): Collection
+    {
+        return Section::with('program')->visibleTo($request->user())->orderBy('section_name')->get();
+    }
+
+    /**
+     * Put a student in the chosen sections. Other accounts are in none. A
+     * College Administrator changes only their college's sections, so the
+     * student stays in other colleges' sections (an irregular student).
+     *
+     * @param  array<int, int|string>  $sectionIds
+     */
+    private function syncSections(Request $request, User $user, array $sectionIds): void
+    {
+        if ($user->role !== 'student') {
+            $user->sections()->detach();
+
+            return;
+        }
+
+        if ($request->user()->isCollegeAdmin()) {
+            $sectionIds = [
+                ...$sectionIds,
+                ...$user->sections()->whereNotIn('sections.id', Section::visibleTo($request->user())->select('id'))->pluck('sections.id'),
+            ];
+        }
+
+        $user->sections()->sync($sectionIds);
+    }
+
+    /**
      * Programs to choose a student's from, by college.
      *
      * @return Collection<int, Program>
@@ -346,6 +386,9 @@ class UserController extends Controller
             // their faculty accounts are linked to their college's faculty.
             'program_id' => [$isCollegeAdmin ? 'required_if:role,student' : 'nullable', 'nullable', 'integer', 'exists:programs,id', new InAdminsCollege(Program::class, $request->user())],
             'department' => 'nullable|string|max:150',
+            // A student's sections; a College Administrator only gives their college's.
+            'sections' => ['exclude_unless:role,student', 'nullable', 'array'],
+            'sections.*' => ['integer', 'distinct', 'exists:sections,id', new InAdminsCollege(Section::class, $request->user())],
             'faculty_id' => [
                 $isCollegeAdmin ? 'required_if:role,faculty' : 'nullable',
                 'nullable',

@@ -13,8 +13,13 @@
         <h1>Faculty Locator</h1>
 
         <p>
-            Faculty members currently holding a class. A faculty member is
-            only listed while their classroom session is running.
+            @if($forStudent)
+                Your teachers who are holding one of your classes right now.
+                A teacher is only listed while their classroom session is running.
+            @else
+                Faculty members currently holding a class. A faculty member is
+                only listed while their classroom session is running.
+            @endif
         </p>
 
     </div>
@@ -47,12 +52,20 @@
         </div>
     </div>
 
-    @if($locatedSessions->isEmpty())
+    @if($hasNoSections)
+
+        <div class="empty-state">
+            <div class="empty-state-icon"><x-icon name="map-pin" /></div>
+            <h3>You're not in a section yet</h3>
+            <p>Once your college adds you to your sections, your teachers appear here while they hold your classes. Ask your college's administrator if this doesn't change soon.</p>
+        </div>
+
+    @elseif($locatedSessions->isEmpty())
 
         <div class="empty-state">
             <div class="empty-state-icon"><x-icon name="map-pin" /></div>
             <h3>Nobody in class</h3>
-            <p>No faculty members are holding a class right now.</p>
+            <p>{{ $forStudent ? 'None of your teachers are holding one of your classes right now.' : 'No faculty members are holding a class right now.' }}</p>
         </div>
 
     @else

@@ -43,6 +43,20 @@
     <div class="alert alert-error">{{ session('error') }}</div>
 @endif
 
+@if(session('notMatched'))
+    <div class="alert alert-error">
+        {{ count(session('notMatched')) }} {{ Str::plural('row', count(session('notMatched'))) }} of the class list did not match:
+        <ul>
+            @foreach(array_slice(session('notMatched'), 0, 20) as $row)
+                <li>{{ $row }}</li>
+            @endforeach
+        </ul>
+        @if(count(session('notMatched')) > 20)
+            and {{ count(session('notMatched')) - 20 }} more.
+        @endif
+    </div>
+@endif
+
 @if(session('skipped'))
     <div class="alert alert-warning">
         {{ count(session('skipped')) }} {{ Str::plural('class', count(session('skipped'))) }} not copied, because the room, faculty member or section already has a class then:
@@ -74,7 +88,10 @@
 
         <div class="classroom-head">
             <p>By college and program. New sections are also created when you type them in a class, and take their program from its subjects. Click one to rename it, change its program, or delete it.</p>
-            <button type="button" class="btn btn-secondary" data-open="section" data-title="Add Section">+ Section</button>
+            <div class="table-actions">
+                <button type="button" class="btn btn-secondary" data-open="class-list" data-title="Upload a Class List">Upload Class List</button>
+                <button type="button" class="btn btn-secondary" data-open="section" data-title="Add Section">+ Section</button>
+            </div>
         </div>
 
         {{-- By college, then program; sections whose program isn't known yet last. --}}
@@ -281,6 +298,17 @@
         <textarea id="section_description" name="description" rows="2" maxlength="500"></textarea>
     </div>
     <button type="submit" form="delete-record" class="action-delete" data-dialog-delete hidden>Delete section</button>
+</x-record-dialog>
+
+<x-record-dialog kind="class-list" :store-url="route('sections.students.import')" submit="Upload" :upload="true">
+    <div class="form-group">
+        <label for="class_list">Class list (CSV) <span class="required">*</span></label>
+        <input type="file" id="class_list" name="class_list" accept=".csv,text/csv" required>
+        <span class="form-help">
+            One student per row: their student ID number, then the section, for example <code>2401001,AI31</code>.
+            A heading row is skipped. Students are added to their sections; rows that match no student or section are listed afterwards.
+        </span>
+    </div>
 </x-record-dialog>
 
 <form method="POST" id="delete-record" onsubmit="return confirm('Delete this section?');">

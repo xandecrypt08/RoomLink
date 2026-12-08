@@ -1,4 +1,4 @@
-{{-- Account fields shared by the create and edit forms. Expects $faculties, $programs, $roles, $colleges and an optional $user or $role (preselected). --}}
+{{-- Account fields shared by the create and edit forms. Expects $faculties, $programs, $sections, $roles, $colleges and an optional $user or $role (preselected). --}}
 
 <div class="form-row">
 
@@ -223,6 +223,39 @@
 </div>
 
 
+@php($chosenSections = array_map('strval', (array) old('sections', isset($user) ? $user->sections->pluck('id')->all() : [])))
+
+<div class="form-group" data-student-sections>
+
+    <label for="sections">
+        Sections
+    </label>
+
+    <select id="sections" name="sections[]" multiple size="6">
+        @foreach($sections->groupBy(fn ($section) => $section->program?->program_code ?? 'Program not set') as $programCode => $programSections)
+            <optgroup label="{{ $programCode }}">
+                @foreach($programSections as $section)
+                    <option value="{{ $section->id }}" @selected(in_array((string) $section->id, $chosenSections, true))>{{ $section->section_name }}</option>
+                @endforeach
+            </optgroup>
+        @endforeach
+    </select>
+
+    <span class="form-help">
+        The student's classes. Hold Ctrl (Cmd on a Mac) to choose more than one, for an irregular student.
+        The Faculty Locator shows them only the faculty teaching these sections.
+    </span>
+
+    @error('sections')
+        <span class="form-error">{{ $message }}</span>
+    @enderror
+    @error('sections.*')
+        <span class="form-error">{{ $message }}</span>
+    @enderror
+
+</div>
+
+
 <div class="form-group" data-college-admin-only>
 
     <label for="college_id">
@@ -309,9 +342,11 @@
         var studentOnly = document.querySelector('[data-student-only]');
         var notStudent = document.querySelector('[data-not-student]');
         var collegeAdminOnly = document.querySelector('[data-college-admin-only]');
+        var studentSections = document.querySelector('[data-student-sections]');
 
         function sync() {
             facultyOnly.hidden = role.value !== 'faculty';
+            studentSections.hidden = role.value !== 'student';
             collegeAdminOnly.hidden = role.value !== '{{ \App\Models\User::ROLE_COLLEGE_ADMIN }}';
             document.getElementById('college_id').required = ! collegeAdminOnly.hidden;
             studentOnly.hidden = role.value !== 'student';
