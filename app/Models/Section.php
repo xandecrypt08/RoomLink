@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
  * A class section such as AI31, belonging to a program.
@@ -29,6 +30,14 @@ class Section extends Model
     public function classSessions()
     {
         return $this->hasMany(ClassSession::class);
+    }
+
+    /**
+     * The students in this section.
+     */
+    public function students(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class)->withTimestamps();
     }
 
     /**

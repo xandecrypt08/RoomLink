@@ -193,6 +193,12 @@
                                     {{ $user->email }}
                                 </div>
 
+                                @if($role === 'student' && $user->sections->isNotEmpty())
+                                    <div class="table-secondary">
+                                        {{ Str::plural('Section', $user->sections->count()) }}: {{ $user->sections->pluck('section_name')->sort()->implode(', ') }}
+                                    </div>
+                                @endif
+
                             </td>
 
 

@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToCollege;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -114,6 +115,14 @@ class User extends Authenticatable
     public function program(): BelongsTo
     {
         return $this->belongsTo(Program::class);
+    }
+
+    /**
+     * The sections a student is in; an irregular student can be in several.
+     */
+    public function sections(): BelongsToMany
+    {
+        return $this->belongsToMany(Section::class)->withTimestamps();
     }
 
     /**

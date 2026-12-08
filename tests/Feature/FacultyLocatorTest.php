@@ -54,7 +54,7 @@ class FacultyLocatorTest extends TestCase
             'section_id' => Section::factory()->create(['section_name' => 'BSIT 2-A']),
         ]);
 
-        $this->actingAs(User::factory()->student()->create())
+        $this->actingAs(User::factory()->faculty()->create())
             ->get(route('faculty-locator.index'))
             ->assertOk()
             ->assertSeeInOrder(['Maria Santos', 'IT 213', 'Data Structures', 'BSIT 2-A', 'Room 301', '8:00 AM', '10:00 AM']);
@@ -64,15 +64,15 @@ class FacultyLocatorTest extends TestCase
     {
         $faculty = Faculty::factory()->create(['last_name' => 'Santos']);
         $session = $this->startScheduledClass($faculty, Room::factory()->create());
-        $student = User::factory()->student()->create();
+        $viewer = User::factory()->faculty()->create();
 
-        $this->actingAs($student)
+        $this->actingAs($viewer)
             ->get(route('faculty-locator.index'))
             ->assertSee('Santos');
 
         app(EndRoomSession::class)->handle($session);
 
-        $this->actingAs($student)
+        $this->actingAs($viewer)
             ->get(route('faculty-locator.index'))
             ->assertDontSee('Santos')
             ->assertSee('No faculty members are holding a class right now.');
@@ -85,7 +85,7 @@ class FacultyLocatorTest extends TestCase
 
         $this->travelTo(Carbon::parse('2026-10-12 10:00:00'));
 
-        $this->actingAs(User::factory()->student()->create())
+        $this->actingAs(User::factory()->faculty()->create())
             ->get(route('faculty-locator.index'))
             ->assertViewHas('locatedSessions', fn ($sessions) => $sessions->isEmpty())
             ->assertDontSee('Santos');
@@ -95,7 +95,7 @@ class FacultyLocatorTest extends TestCase
     {
         RoomSession::factory()->create(['started_at' => Carbon::parse('2026-10-11 15:00:00')]);
 
-        $this->actingAs(User::factory()->student()->create())
+        $this->actingAs(User::factory()->faculty()->create())
             ->get(route('faculty-locator.index'))
             ->assertViewHas('locatedSessions', fn ($sessions) => $sessions->isEmpty());
     }
@@ -107,7 +107,7 @@ class FacultyLocatorTest extends TestCase
         app(StartRoomSession::class)->handle(Room::factory()->create(['room_name' => 'Room 105']), $faculty);
         $this->travelTo(Carbon::parse('2026-10-12 09:00:00'));
 
-        $this->actingAs(User::factory()->student()->create())
+        $this->actingAs(User::factory()->faculty()->create())
             ->get(route('faculty-locator.index'))
             ->assertSeeInOrder(['Santos', 'Temporary Session', 'Room 105', 'Since 8:45 AM']);
     }
@@ -117,7 +117,7 @@ class FacultyLocatorTest extends TestCase
         $this->startScheduledClass(Faculty::factory()->create(['last_name' => 'Villanueva']), Room::factory()->create());
         $this->startScheduledClass(Faculty::factory()->create(['last_name' => 'Aquino']), Room::factory()->create());
 
-        $this->actingAs(User::factory()->student()->create())
+        $this->actingAs(User::factory()->faculty()->create())
             ->get(route('faculty-locator.index'))
             ->assertSeeInOrder(['Aquino', 'Villanueva']);
     }
@@ -127,10 +127,97 @@ class FacultyLocatorTest extends TestCase
         $faculty = Faculty::factory()->create(['last_name' => '<script>alert(1)</script>']);
         $this->startScheduledClass($faculty, Room::factory()->create());
 
-        $this->actingAs(User::factory()->student()->create())
+        $this->actingAs(User::factory()->faculty()->create())
             ->get(route('faculty-locator.index'))
             ->assertDontSee('<script>alert(1)</script>', false)
             ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false);
+    }
+
+    public function test_a_student_sees_only_the_faculty_teaching_their_sections(): void
+    {
+        $ownSection = Section::factory()->create(['section_name' => 'AI31']);
+        $this->startScheduledClass(Faculty::factory()->create(['last_name' => 'Santos']), Room::factory()->create(), ['section_id' => $ownSection->id]);
+        $this->startScheduledClass(Faculty::factory()->create(['last_name' => 'Villanueva']), Room::factory()->create());
+
+        $this->actingAs($this->studentIn($ownSection))
+            ->get(route('faculty-locator.index'))
+            ->assertOk()
+            ->assertSee('Santos')
+            ->assertDontSee('Villanueva')
+            ->assertSee('Your teachers who are holding one of your classes right now.');
+    }
+
+    public function test_a_student_in_two_sections_sees_the_teachers_of_both(): void
+    {
+        $regular = Section::factory()->create();
+        $irregular = Section::factory()->create();
+        $this->startScheduledClass(Faculty::factory()->create(['last_name' => 'Santos']), Room::factory()->create(), ['section_id' => $regular->id]);
+        $this->startScheduledClass(Faculty::factory()->create(['last_name' => 'Aquino']), Room::factory()->create(), ['section_id' => $irregular->id]);
+        $this->startScheduledClass(Faculty::factory()->create(['last_name' => 'Villanueva']), Room::factory()->create());
+
+        $this->actingAs($this->studentIn($regular, $irregular))
+            ->get(route('faculty-locator.index'))
+            ->assertSeeInOrder(['Aquino', 'Santos'])
+            ->assertDontSee('Villanueva');
+    }
+
+    public function test_a_student_in_no_section_is_told_why_the_list_is_empty(): void
+    {
+        $this->startScheduledClass(Faculty::factory()->create(['last_name' => 'Santos']), Room::factory()->create());
+
+        $this->actingAs(User::factory()->student()->create())
+            ->get(route('faculty-locator.index'))
+            ->assertOk()
+            ->assertSee("You're not in a section yet", false)
+            ->assertDontSee('Santos');
+    }
+
+    public function test_a_student_does_not_see_temporary_sessions(): void
+    {
+        app(StartRoomSession::class)->handle(Room::factory()->create(), Faculty::factory()->create(['last_name' => 'Santos']));
+
+        $this->actingAs($this->studentIn(Section::factory()->create()))
+            ->get(route('faculty-locator.index'))
+            ->assertDontSee('Santos')
+            ->assertSee('None of your teachers are holding one of your classes right now.');
+    }
+
+    public function test_a_students_teacher_disappears_once_the_session_ends(): void
+    {
+        $section = Section::factory()->create();
+        $session = $this->startScheduledClass(Faculty::factory()->create(['last_name' => 'Santos']), Room::factory()->create(), ['section_id' => $section->id]);
+        $student = $this->studentIn($section);
+
+        $this->actingAs($student)->get(route('faculty-locator.index'))->assertSee('Santos');
+
+        app(EndRoomSession::class)->handle($session);
+
+        $this->actingAs($student)->get(route('faculty-locator.index'))->assertDontSee('Santos');
+    }
+
+    #[TestWith(['admin'])]
+    #[TestWith(['collegeAdmin'])]
+    #[TestWith(['faculty'])]
+    public function test_faculty_and_administrators_still_see_everyone(string $role): void
+    {
+        $this->startScheduledClass(Faculty::factory()->create(['last_name' => 'Santos']), Room::factory()->create());
+        $this->startScheduledClass(Faculty::factory()->create(['last_name' => 'Villanueva']), Room::factory()->create());
+
+        $this->actingAs(User::factory()->{$role}()->create())
+            ->get(route('faculty-locator.index'))
+            ->assertSee('Santos')
+            ->assertSee('Villanueva');
+    }
+
+    /**
+     * A student in the given sections.
+     */
+    private function studentIn(Section ...$sections): User
+    {
+        $student = User::factory()->student()->create();
+        $student->sections()->attach(collect($sections)->pluck('id'));
+
+        return $student;
     }
 
     /**
@@ -141,9 +228,10 @@ class FacultyLocatorTest extends TestCase
     public function test_students_see_a_faculty_members_contact_number(): void
     {
         $faculty = Faculty::factory()->create(['first_name' => 'Maria', 'last_name' => 'Santos', 'contact_number' => '0917 123 4567']);
-        $this->startScheduledClass($faculty, Room::factory()->create());
+        $section = Section::factory()->create();
+        $this->startScheduledClass($faculty, Room::factory()->create(), ['section_id' => $section->id]);
 
-        $this->actingAs(User::factory()->student()->create())
+        $this->actingAs($this->studentIn($section))
             ->get(route('faculty-locator.index'))
             ->assertSeeInOrder(['Maria Santos', '0917 123 4567'])
             ->assertSee('href="tel:09171234567"', false);
