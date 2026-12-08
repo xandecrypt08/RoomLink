@@ -109,6 +109,14 @@ class TemporaryClassroomRequest extends Model
     }
 
     /**
+     * An approved request can be used to start a session until it expires.
+     */
+    public function canStartSessionAt(CarbonInterface $moment): bool
+    {
+        return $this->isApproved() && ! $this->isExpiredAt($moment);
+    }
+
+    /**
      * Only the faculty scheduled in the room decides, and only while the
      * request is still pending and has not expired.
      */

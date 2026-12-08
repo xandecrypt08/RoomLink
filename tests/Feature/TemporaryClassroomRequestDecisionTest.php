@@ -229,15 +229,103 @@ class TemporaryClassroomRequestDecisionTest extends TestCase
         $this->assertSame('occupied', $this->room->fresh()->status);
     }
 
-    public function test_requester_is_told_to_scan_the_room_once_approved(): void
+    public function test_requester_gets_a_start_session_button_once_approved(): void
     {
-        $this->pendingRequest(['status' => 'approved']);
+        $temporaryRequest = $this->pendingRequest(['status' => 'approved']);
+        $startUrl = route('faculty.temporary-requests.start', $temporaryRequest);
 
         $this->actingAs($this->requesterUser)
             ->get(route('faculty.temporary-requests.index'))
             ->assertOk()
-            ->assertSee('Scan the QR code in ACAD 301 to start.')
+            ->assertSee($startUrl)
             ->assertDontSee($this->room->qr_code);
+
+        $this->actingAs($this->requesterUser)
+            ->get(route('faculty.dashboard'))
+            ->assertOk()
+            ->assertSee('Your request to use <strong>ACAD 301</strong> was approved.', false)
+            ->assertSee($startUrl);
+    }
+
+    public function test_approval_notification_lets_the_requester_start_the_session(): void
+    {
+        $temporaryRequest = $this->pendingRequest();
+
+        $this->actingAs($this->scheduledUser)
+            ->post(route('faculty.temporary-requests.approve', $temporaryRequest));
+
+        $startUrl = route('faculty.temporary-requests.start', $temporaryRequest);
+
+        $this->actingAs($this->requesterUser)
+            ->get(route('faculty.notifications.index'))
+            ->assertOk()
+            ->assertSee('Your request to use ACAD 301 was approved. You can start your session now.')
+            ->assertSee($startUrl);
+
+        $this->actingAs($this->requesterUser)
+            ->post($startUrl)
+            ->assertRedirect(route('faculty.dashboard'))
+            ->assertSessionHas('success', 'Session started in ACAD 301 at 9:00 AM.');
+
+        $this->assertDatabaseHas('room_sessions', [
+            'room_id' => $this->room->id,
+            'faculty_id' => $this->requester->id,
+            'class_session_id' => $this->requesterClass->id,
+            'status' => RoomSession::STATUS_ACTIVE,
+            'started_via' => RoomSession::STARTED_VIA_REQUEST,
+        ]);
+
+        // Once the session is running the button is gone.
+        $this->actingAs($this->requesterUser)
+            ->get(route('faculty.notifications.index'))
+            ->assertDontSee($startUrl);
+    }
+
+    public function test_only_the_requester_can_start_a_session_from_the_request(): void
+    {
+        $temporaryRequest = $this->pendingRequest(['status' => 'approved']);
+
+        $this->actingAs($this->scheduledUser)
+            ->post(route('faculty.temporary-requests.start', $temporaryRequest))
+            ->assertForbidden();
+
+        $this->assertDatabaseCount('room_sessions', 0);
+    }
+
+    public function test_a_pending_or_expired_request_cannot_start_a_session(): void
+    {
+        $pending = $this->pendingRequest();
+
+        $this->actingAs($this->requesterUser)
+            ->from(route('faculty.notifications.index'))
+            ->post(route('faculty.temporary-requests.start', $pending))
+            ->assertRedirect(route('faculty.notifications.index'))
+            ->assertSessionHas('error', 'Your request for ACAD 301 can no longer be used to start a session.');
+
+        $pending->update(['status' => 'approved']);
+        $this->travelTo('2026-10-12 10:30:00');
+
+        $this->actingAs($this->requesterUser)
+            ->post(route('faculty.temporary-requests.start', $pending))
+            ->assertSessionHas('error');
+
+        $this->actingAs($this->requesterUser)
+            ->get(route('faculty.temporary-requests.index'))
+            ->assertDontSee(route('faculty.temporary-requests.start', $pending));
+
+        $this->assertDatabaseCount('room_sessions', 0);
+    }
+
+    public function test_starting_from_the_request_is_refused_while_the_room_is_under_maintenance(): void
+    {
+        $temporaryRequest = $this->pendingRequest(['status' => 'approved']);
+        $this->room->startMaintenance('Rewiring');
+
+        $this->actingAs($this->requesterUser)
+            ->post(route('faculty.temporary-requests.start', $temporaryRequest))
+            ->assertSessionHas('error', 'ACAD 301 is under maintenance and cannot be used right now.');
+
+        $this->assertDatabaseCount('room_sessions', 0);
     }
 
     public function test_pending_request_does_not_let_the_requester_start_a_session(): void

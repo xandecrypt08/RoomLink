@@ -34,7 +34,7 @@ class TemporaryClassroomRequestReviewed extends Notification
         $message = "Your request to use {$request->room->room_name} was {$request->status}.";
 
         if ($request->status === 'approved') {
-            $message .= ' Scan the room to start your session.';
+            $message .= ' You can start your session now.';
         }
 
         if (filled($request->decision_note)) {

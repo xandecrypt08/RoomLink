@@ -314,6 +314,10 @@ Route::middleware(['auth', 'faculty'])->prefix('faculty')->group(function () {
         ->name('faculty.temporary-requests.store');
 
     /* Approve or reject a temporary classroom request (RLNK-27/28) */
+    /* Start a session from an approved request, without scanning the room. */
+    Route::post('/temporary-requests/{temporaryClassroomRequest}/start', [ClassroomSessionController::class, 'storeFromRequest'])
+        ->name('faculty.temporary-requests.start');
+
     Route::post('/temporary-requests/{temporaryClassroomRequest}/approve', [TemporaryClassroomRequestDecisionController::class, 'approve'])
         ->name('faculty.temporary-requests.approve');
 

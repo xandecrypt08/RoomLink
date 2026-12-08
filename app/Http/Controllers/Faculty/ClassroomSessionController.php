@@ -164,6 +164,42 @@ class ClassroomSessionController extends Controller
     }
 
     /**
+     * Start a session from an approved room request (the Start Session button
+     * in the approval notification), without scanning the room. Same checks
+     * as scanning the room.
+     */
+    public function storeFromRequest(Request $request, TemporaryClassroomRequest $temporaryClassroomRequest, StartRoomSession $startRoomSession): RedirectResponse
+    {
+        $faculty = $request->user()->faculty;
+
+        if ($faculty === null || $temporaryClassroomRequest->requester_id !== $faculty->id) {
+            abort(403);
+        }
+
+        $room = $temporaryClassroomRequest->room;
+
+        if (! $temporaryClassroomRequest->canStartSessionAt(now())) {
+            return back()->with('error', "Your request for {$room->room_name} can no longer be used to start a session.");
+        }
+
+        [$schedule, $blocker] = $this->verify($room, $faculty);
+
+        if ($blocker !== null) {
+            return back()->with('error', $blocker);
+        }
+
+        try {
+            $startRoomSession->handle($room, $faculty, $schedule, RoomSession::STARTED_VIA_REQUEST);
+        } catch (RoomUnavailableException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
+
+        return redirect()
+            ->route('faculty.dashboard')
+            ->with('success', "Session started in {$room->room_name} at ".now()->format('g:i A').'.');
+    }
+
+    /**
      * End the faculty member's active session and release the room.
      */
     public function end(Request $request, RoomSession $roomSession, EndRoomSession $endRoomSession): RedirectResponse

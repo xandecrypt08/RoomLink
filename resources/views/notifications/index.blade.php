@@ -37,6 +37,12 @@
 
 @endif
 
+@if(session('error'))
+    <div class="alert alert-error">
+        {{ session('error') }}
+    </div>
+@endif
+
 
 <div class="content-card">
 
@@ -95,6 +101,11 @@
 
                                 {{ $notification->data['message'] ?? 'Notification' }}
 
+                                @if(in_array($notification->data['temporary_classroom_request_id'] ?? null, $startableRequestIds, true))
+                                    <div class="notification-action">
+                                        @include('faculty.temporary-requests.partials.start-session', ['temporaryRequestId' => $notification->data['temporary_classroom_request_id']])
+                                    </div>
+                                @endif
                                 @isset($notification->data['room_issue_id'])
                                     <a href="{{ auth()->user()->isAdmin() ? route('room-issues.show', $notification->data['room_issue_id']) : route('faculty.issues.index') }}">View</a>
                                 @endisset
