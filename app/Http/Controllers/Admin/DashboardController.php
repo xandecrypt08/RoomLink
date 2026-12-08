@@ -23,7 +23,7 @@ class DashboardController extends Controller
 {
     public function index(): View
     {
-        $recentSessions = ClassSession::with([
+        $recentSessions = ClassSession::visibleTo(auth()->user())->with([
             'room.floor.building',
             'faculty',
             'subject',
@@ -62,12 +62,17 @@ class DashboardController extends Controller
         $now = now();
         $rooms = Room::with('floor.building.campus')->orderBy('room_name')->get();
 
+        // Every room's status is shown; a College Administrator sees their
+        // college's sessions, issues and maintenance.
+        $user = auth()->user();
+
         $activeSessions = RoomSession::active()
+            ->visibleTo($user)
             ->with(['room.floor.building', 'faculty', 'classSession.subject', 'classSession.section'])
             ->latest('started_at')
             ->get();
 
-        $todaysSessions = RoomSession::query()
+        $todaysSessions = RoomSession::visibleTo($user)
             ->whereBetween('started_at', [$now->copy()->startOfDay(), $now->copy()->endOfDay()])
             ->where('status', '!=', RoomSession::STATUS_NOT_HELD)
             ->get(['id', 'room_id', 'status', 'started_at', 'ended_at']);
@@ -77,8 +82,8 @@ class DashboardController extends Controller
             'activeSessions' => $activeSessions,
             // The same rule as the Faculty Locator page.
             'locatedSessions' => $activeSessions->filter(fn (RoomSession $session) => $session->isLocatableAt($now))->values(),
-            'openMaintenances' => RoomMaintenance::with(['room', 'roomIssue'])->whereNull('ended_at')->latest('started_at')->get(),
-            'issueCounts' => RoomIssue::open()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
+            'openMaintenances' => RoomMaintenance::visibleTo($user)->with(['room', 'roomIssue'])->whereNull('ended_at')->latest('started_at')->get(),
+            'issueCounts' => RoomIssue::open()->visibleTo($user)->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
             'roomsByCampus' => $rooms->groupBy(fn (Room $room) => $room->floor?->building?->campus?->campus_name ?? 'No campus')->sortKeys(),
             'sessionsToday' => $todaysSessions->count(),
             'minutesToday' => $todaysSessions->sum(fn (RoomSession $session) => $session->durationMinutes()),

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Program;
 use App\Models\User;
+use App\Rules\InAdminsCollege;
 use App\Support\StudentImport\StudentListParser;
 use App\Support\SubjectImport\BackgroundReading;
 use App\Support\SubjectImport\DocumentText;
@@ -43,7 +44,7 @@ class StudentImportController extends Controller
     {
         $validated = $request->validate([
             'document' => ['required_without:'.BackgroundReading::FIELD, 'nullable', 'file', 'max:'.DocumentText::MAX_KILOBYTES, 'mimes:'.implode(',', DocumentText::EXTENSIONS)],
-            'program_id' => ['nullable', 'integer', 'exists:programs,id'],
+            'program_id' => [$request->user()->isCollegeAdmin() ? 'required' : 'nullable', 'integer', 'exists:programs,id', new InAdminsCollege(Program::class, $request->user())],
         ], [
             'document.mimes' => 'Upload a PDF, Excel (.xlsx or .csv), Word (.docx), text file, or a photo (JPG, PNG, WEBP).',
             'document.max' => 'The file must be '.intdiv(DocumentText::MAX_KILOBYTES, 1024).' MB or smaller.',
@@ -55,7 +56,7 @@ class StudentImportController extends Controller
             return back()->withInput()->withErrors(['document' => $exception->getMessage()]);
         }
 
-        $found = $parser->parse($extracted->text, Program::pluck('program_code')->all());
+        $found = $parser->parse($extracted->text, Program::visibleTo($request->user())->pluck('program_code')->all());
 
         if ($found === []) {
             return back()->withInput()->withErrors([
@@ -79,7 +80,7 @@ class StudentImportController extends Controller
     public function store(Request $request): View|RedirectResponse
     {
         $validator = validator($request->all(), [
-            'program_id' => ['nullable', 'integer', 'exists:programs,id'],
+            'program_id' => [$request->user()->isCollegeAdmin() ? 'required' : 'nullable', 'integer', 'exists:programs,id', new InAdminsCollege(Program::class, $request->user())],
             'rows' => ['required', 'array'],
             'rows.*.import' => ['nullable', 'boolean'],
             'rows.*.student_id' => ['required_with:rows.*.import', 'nullable', 'string', 'max:50', 'regex:/^[A-Za-z0-9-]+$/'],

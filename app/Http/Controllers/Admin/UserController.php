@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\College;
 use App\Models\Faculty;
 use App\Models\Program;
 use App\Models\User;
+use App\Rules\InAdminsCollege;
 use App\Support\ProfilePhoto;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
@@ -21,14 +23,16 @@ class UserController extends Controller
 {
     /**
      * One page per role: administrators, faculty and students. With a search,
-     * each page's count is its number of matches.
+     * each page's count is its number of matches. A College Administrator
+     * sees their college's faculty and students only.
      */
     public function index(Request $request): View
     {
         $search = $request->input('search');
-        $role = array_key_exists((string) $request->input('role'), User::ROLE_PAGES) ? $request->input('role') : 'admin';
+        $pages = $this->pages($request);
+        $role = array_key_exists((string) $request->input('role'), $pages) ? $request->input('role') : array_key_first($pages);
 
-        $matching = User::query()->when($search, function ($query) use ($search) {
+        $matching = User::visibleTo($request->user())->when($search, function ($query) use ($search) {
             $query->where(function ($q) use ($search) {
                 $q->where('users.first_name', 'like', "%{$search}%")
                     ->orWhere('users.middle_name', 'like', "%{$search}%")
@@ -39,12 +43,16 @@ class UserController extends Controller
             });
         });
 
-        $counts = (clone $matching)->selectRaw('role, count(*) as total')->groupBy('role')->pluck('total', 'role');
+        // Both administrator roles are counted on the Administrators page.
+        $counts = (clone $matching)->selectRaw('role, count(*) as total')->groupBy('role')->pluck('total', 'role')
+            ->mapToGroups(fn ($total, $accountRole) => [User::pageFor($accountRole) => (int) $total])
+            ->map(fn ($totals) => $totals->sum());
 
         // Faculty are listed by department or unit, students by program.
-        $users = $matching->with(['faculty.departmentUnit.college', 'program'])
+        $users = $matching->with(['faculty.departmentUnit.college', 'program', 'college'])
             ->select('users.*')
-            ->where('users.role', $role)
+            ->when($role === 'admin', fn ($query) => $query->whereIn('users.role', User::ADMIN_ROLES), fn ($query) => $query->where('users.role', $role))
+            ->when($role === 'admin', fn ($query) => $query->orderByRaw('users.role = ? desc', [User::ROLE_SUPER_ADMIN]))
             ->when($role === 'faculty', fn ($query) => $query
                 ->leftJoin('faculties', 'faculties.user_id', '=', 'users.id')
                 ->leftJoin('departments', 'departments.id', '=', 'faculties.department_id')
@@ -61,9 +69,10 @@ class UserController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        $programs = $role === 'student' ? $this->programs() : collect();
+        $programs = $role === 'student' ? $this->programs($request) : collect();
 
         return view('admin.users.index', compact(
+            'pages',
             'programs',
             'users',
             'search',
@@ -74,19 +83,23 @@ class UserController extends Controller
 
     public function create(Request $request): View
     {
-        $faculties = $this->linkableFaculties();
-        $role = array_key_exists((string) $request->input('role'), User::ROLE_PAGES) ? $request->input('role') : null;
+        $faculties = $this->linkableFaculties($request);
+        $role = array_key_exists((string) $request->input('role'), $this->roles($request)) ? $request->input('role') : null;
 
-        $programs = $this->programs();
-
-        return view('admin.users.create', compact('faculties', 'role', 'programs'));
+        return view('admin.users.create', [
+            'faculties' => $faculties,
+            'role' => $role,
+            'programs' => $this->programs($request),
+            'roles' => $this->roles($request),
+            'colleges' => College::orderBy('college_name')->get(),
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
         $this->useStudentEmail($request);
 
-        $validated = $this->withStudentProgram($this->withFacultyDetails($request->validate($this->accountRules())));
+        $validated = $this->withStudentProgram($this->withFacultyDetails($request->validate($this->accountRules($request))));
 
         $user = DB::transaction(function () use ($validated): User {
             // The first password is the last name; they change it in My Profile.
@@ -98,29 +111,31 @@ class UserController extends Controller
         });
 
         return redirect()
-            ->route('users.index', ['role' => $user->role])
+            ->route('users.index', ['role' => User::pageFor($user->role)])
             ->with('success', "Account for {$user->full_name} created successfully. Their password is their last name, {$user->last_name}.");
     }
 
-    public function edit(User $user): View
+    public function edit(Request $request, User $user): View
     {
         $user->load('faculty');
 
-        $faculties = $this->linkableFaculties($user);
-
-        $programs = $this->programs();
-
-        return view('admin.users.edit', compact('user', 'faculties', 'programs'));
+        return view('admin.users.edit', [
+            'user' => $user,
+            'faculties' => $this->linkableFaculties($request, $user),
+            'programs' => $this->programs($request),
+            'roles' => $this->roles($request),
+            'colleges' => College::orderBy('college_name')->get(),
+        ]);
     }
 
     public function update(Request $request, User $user): RedirectResponse
     {
         $this->useStudentEmail($request);
 
-        $validator = validator($request->all(), $this->accountRules($user));
+        $validator = validator($request->all(), $this->accountRules($request, $user));
 
         $validator->after(function (Validator $validator) use ($request, $user): void {
-            if ($user->is($request->user()) && $request->input('role') !== 'admin') {
+            if ($user->is($request->user()) && $request->input('role') !== $user->role) {
                 $validator->errors()->add('role', 'You cannot remove your own administrator role.');
             }
         });
@@ -134,7 +149,7 @@ class UserController extends Controller
         });
 
         return redirect()
-            ->route('users.index', ['role' => $user->role])
+            ->route('users.index', ['role' => User::pageFor($user->role)])
             ->with('success', "Account for {$user->full_name} updated successfully.");
     }
 
@@ -165,7 +180,7 @@ class UserController extends Controller
     {
         if ($user->is($request->user()) || $user->is_active) {
             return redirect()
-                ->route('users.index', ['role' => $user->role])
+                ->route('users.index', ['role' => User::pageFor($user->role)])
                 ->with('error', 'Only a deactivated account can be deleted. Deactivate it first.');
         }
 
@@ -178,7 +193,7 @@ class UserController extends Controller
         $profilePhoto->delete($user->profile_photo);
 
         return redirect()
-            ->route('users.index', ['role' => $user->role])
+            ->route('users.index', ['role' => User::pageFor($user->role)])
             ->with('success', "Account for {$user->full_name} was deleted. Its ID number {$user->employee_student_id} can now be used for a new account.");
     }
 
@@ -189,7 +204,7 @@ class UserController extends Controller
     {
         if ($user->is($request->user())) {
             return redirect()
-                ->route('users.index', ['role' => $user->role])
+                ->route('users.index', ['role' => User::pageFor($user->role)])
                 ->with('error', 'You cannot deactivate your own account.');
         }
 
@@ -198,7 +213,7 @@ class UserController extends Controller
         $status = $user->is_active ? 'reactivated' : 'deactivated';
 
         return redirect()
-            ->route('users.index', ['role' => $user->role])
+            ->route('users.index', ['role' => User::pageFor($user->role)])
             ->with('success', "Account for {$user->full_name} has been {$status}.");
     }
 
@@ -214,6 +229,34 @@ class UserController extends Controller
     }
 
     /**
+     * The User Accounts pages the administrator may open: a College
+     * Administrator has no Administrators page.
+     *
+     * @return array<string, string>
+     */
+    private function pages(Request $request): array
+    {
+        return $request->user()->isCollegeAdmin()
+            ? array_diff_key(User::ROLE_PAGES, ['admin' => true])
+            : User::ROLE_PAGES;
+    }
+
+    /**
+     * Roles the administrator may give: any for the Super Administrator;
+     * faculty and student for a College Administrator.
+     *
+     * @return array<string, string>
+     */
+    private function roles(Request $request): array
+    {
+        if (! $request->user()->isCollegeAdmin()) {
+            return User::ROLES;
+        }
+
+        return array_intersect_key(User::ROLES, array_flip(['faculty', 'student']));
+    }
+
+    /**
      * A student's program also names their department (its code); other
      * accounts have no program.
      *
@@ -222,6 +265,8 @@ class UserController extends Controller
      */
     private function withStudentProgram(array $validated): array
     {
+        $validated['college_id'] = ($validated['role'] ?? null) === User::ROLE_COLLEGE_ADMIN ? $validated['college_id'] : null;
+
         if (($validated['role'] ?? null) !== 'student') {
             return [...$validated, 'program_id' => null];
         }
@@ -236,9 +281,9 @@ class UserController extends Controller
      *
      * @return Collection<int, Program>
      */
-    private function programs(): Collection
+    private function programs(Request $request): Collection
     {
-        return Program::with('college')->inListOrder()->get();
+        return Program::with('college')->visibleTo($request->user())->inListOrder()->get();
     }
 
     /**
@@ -274,8 +319,10 @@ class UserController extends Controller
      *
      * @return array<string, mixed>
      */
-    private function accountRules(?User $user = null): array
+    private function accountRules(Request $request, ?User $user = null): array
     {
+        $isCollegeAdmin = $request->user()->isCollegeAdmin();
+
         return [
             'first_name' => 'required|string|max:100',
             'middle_name' => 'nullable|string|max:100',
@@ -292,12 +339,18 @@ class UserController extends Controller
                 'max:150',
                 Rule::unique('users', 'email')->ignore($user),
             ],
-            'role' => ['required', Rule::in(array_keys(User::ROLES))],
-            'program_id' => ['nullable', 'integer', 'exists:programs,id'],
+            'role' => ['required', Rule::in(array_keys($this->roles($request)))],
+            // A College Administrator manages one college; other accounts have none.
+            'college_id' => ['exclude_unless:role,'.User::ROLE_COLLEGE_ADMIN, 'required', 'integer', 'exists:colleges,id'],
+            // A College Administrator's students are in their programs, and
+            // their faculty accounts are linked to their college's faculty.
+            'program_id' => [$isCollegeAdmin ? 'required_if:role,student' : 'nullable', 'nullable', 'integer', 'exists:programs,id', new InAdminsCollege(Program::class, $request->user())],
             'department' => 'nullable|string|max:150',
             'faculty_id' => [
+                $isCollegeAdmin ? 'required_if:role,faculty' : 'nullable',
                 'nullable',
                 'exclude_unless:role,faculty',
+                new InAdminsCollege(Faculty::class, $request->user()),
                 Rule::exists('faculties', 'id')->where(function ($query) use ($user) {
                     $query->whereNull('user_id');
 
@@ -314,9 +367,9 @@ class UserController extends Controller
      *
      * @return Collection<int, Faculty>
      */
-    private function linkableFaculties(?User $user = null): Collection
+    private function linkableFaculties(Request $request, ?User $user = null): Collection
     {
-        return Faculty::query()
+        return Faculty::visibleTo($request->user())
             ->where(function ($query) use ($user) {
                 $query->whereNull('user_id');
 

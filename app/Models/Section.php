@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCollege;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -11,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class Section extends Model
 {
-    use HasFactory;
+    use BelongsToCollege, HasFactory;
 
     protected $fillable = [
         'program_id',
@@ -63,5 +65,13 @@ class Section extends Model
         if (count($scores) === 1 || $scores[0] > $scores[1]) {
             $this->forceFill(['program_id' => $best])->saveQuietly();
         }
+    }
+
+    /**
+     * Sections of the college's programs.
+     */
+    public function scopeForCollege(Builder $query, int $collegeId): void
+    {
+        $query->whereHas('program', fn (Builder $program) => $program->forCollege($collegeId));
     }
 }

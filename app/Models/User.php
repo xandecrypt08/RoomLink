@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCollege;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -10,7 +12,18 @@ use Illuminate\Notifications\Notifiable;
 
 class User extends Authenticatable
 {
-    use HasFactory, Notifiable;
+    use BelongsToCollege, HasFactory, Notifiable;
+
+    public const ROLE_SUPER_ADMIN = 'super_admin';
+
+    public const ROLE_COLLEGE_ADMIN = 'college_admin';
+
+    /**
+     * The two administrator roles.
+     *
+     * @var list<string>
+     */
+    public const ADMIN_ROLES = [self::ROLE_SUPER_ADMIN, self::ROLE_COLLEGE_ADMIN];
 
     protected $fillable = [
         'first_name',
@@ -21,6 +34,7 @@ class User extends Authenticatable
         'contact_number',
         'password',
         'role',
+        'college_id',
         'is_active',
         'department',
         'program_id',
@@ -33,7 +47,8 @@ class User extends Authenticatable
      * @var array<string, string>
      */
     public const ROLES = [
-        'admin' => 'Administrator',
+        self::ROLE_SUPER_ADMIN => 'Super Administrator',
+        self::ROLE_COLLEGE_ADMIN => 'College Administrator',
         'faculty' => 'Faculty',
         'student' => 'Student',
     ];
@@ -45,7 +60,8 @@ class User extends Authenticatable
     public const STUDENT_EMAIL_DOMAIN = 'lnu.edu.ph';
 
     /**
-     * Names of the three User Accounts pages, keyed by role.
+     * Names of the three User Accounts pages, keyed by role. The
+     * Administrators page lists both administrator roles.
      *
      * @var array<string, string>
      */
@@ -54,6 +70,14 @@ class User extends Authenticatable
         'faculty' => 'Faculty',
         'student' => 'Students',
     ];
+
+    /**
+     * The User Accounts page an account is listed on.
+     */
+    public static function pageFor(?string $role): string
+    {
+        return in_array($role, self::ADMIN_ROLES, true) ? 'admin' : (string) $role;
+    }
 
     /**
      * Match the column default so new, unsaved users are active.
@@ -85,9 +109,6 @@ class User extends Authenticatable
     }
 
     /**
-     * The faculty record (schedules, department) for a faculty account.
-     */
-    /**
      * A student's program.
      */
     public function program(): BelongsTo
@@ -95,6 +116,17 @@ class User extends Authenticatable
         return $this->belongsTo(Program::class);
     }
 
+    /**
+     * The college a College Administrator manages.
+     */
+    public function college(): BelongsTo
+    {
+        return $this->belongsTo(College::class);
+    }
+
+    /**
+     * The faculty record (schedules, department) for a faculty account.
+     */
     public function faculty(): HasOne
     {
         return $this->hasOne(Faculty::class);
@@ -138,9 +170,56 @@ class User extends Authenticatable
         return $record;
     }
 
+    /**
+     * Either administrator: the Super Administrator or a College Administrator.
+     */
     public function isAdmin(): bool
     {
-        return $this->role === 'admin';
+        return in_array($this->role, self::ADMIN_ROLES, true);
+    }
+
+    /**
+     * The Super Administrator administers the whole system.
+     */
+    public function isSuperAdmin(): bool
+    {
+        return $this->role === self::ROLE_SUPER_ADMIN;
+    }
+
+    /**
+     * A College Administrator manages only their own college.
+     */
+    public function isCollegeAdmin(): bool
+    {
+        return $this->role === self::ROLE_COLLEGE_ADMIN;
+    }
+
+    /**
+     * The name of the role, with the college for a College Administrator,
+     * for example "CAS Administrator".
+     */
+    public function roleLabel(): string
+    {
+        if ($this->isCollegeAdmin() && $this->college !== null) {
+            return $this->college->college_code.' Administrator';
+        }
+
+        return self::ROLES[$this->role] ?? ucfirst((string) $this->role);
+    }
+
+    /**
+     * Accounts a College Administrator manages: faculty of their college's
+     * units and students of their college's programs. Never administrators.
+     */
+    public function scopeForCollege(Builder $query, int $collegeId): void
+    {
+        $query->where(fn (Builder $accounts) => $accounts
+            ->where(fn (Builder $faculty) => $faculty
+                ->where('role', 'faculty')
+                ->whereHas('faculty', fn (Builder $record) => $record->forCollege($collegeId)))
+            ->orWhere(fn (Builder $students) => $students
+                ->where('role', 'student')
+                ->whereHas('program', fn (Builder $program) => $program->forCollege($collegeId))));
     }
 
     public function isFaculty(): bool
@@ -195,7 +274,7 @@ class User extends Authenticatable
     public function dashboardRoute(): ?string
     {
         return match ($this->role) {
-            'admin' => 'admin.dashboard',
+            self::ROLE_SUPER_ADMIN, self::ROLE_COLLEGE_ADMIN => 'admin.dashboard',
             'faculty' => 'faculty.dashboard',
             'student' => 'student.dashboard',
             default => null,

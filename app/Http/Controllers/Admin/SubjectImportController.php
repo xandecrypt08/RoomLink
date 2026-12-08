@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Program;
 use App\Models\Subject;
+use App\Rules\InAdminsCollege;
 use App\Support\SubjectImport\BackgroundReading;
 use App\Support\SubjectImport\DocumentText;
 use App\Support\SubjectImport\ImportChecks;
@@ -44,7 +45,7 @@ class SubjectImportController extends Controller
         $validated = $request->validate([
             'document' => ['required_without:'.BackgroundReading::FIELD, 'nullable', 'file', 'max:'.DocumentText::MAX_KILOBYTES, 'mimes:'.implode(',', DocumentText::EXTENSIONS)],
             'programs' => ['required', 'array', 'min:1'],
-            'programs.*' => ['integer', 'exists:programs,id'],
+            'programs.*' => ['integer', 'exists:programs,id', new InAdminsCollege(Program::class, $request->user())],
         ], [
             'document.mimes' => 'Upload a PDF, Word (.docx), Excel (.xlsx or .csv), text file, or a photo (JPG, PNG, WEBP).',
             'document.max' => 'The file must be '.intdiv(DocumentText::MAX_KILOBYTES, 1024).' MB or smaller.',
@@ -93,7 +94,7 @@ class SubjectImportController extends Controller
     {
         $validator = validator($request->all(), [
             'programs' => ['required', 'array', 'min:1'],
-            'programs.*' => ['integer', 'exists:programs,id'],
+            'programs.*' => ['integer', 'exists:programs,id', new InAdminsCollege(Program::class, $request->user())],
             'rows' => ['required', 'array'],
             'rows.*.import' => ['nullable', 'boolean'],
             'rows.*.code' => ['required_with:rows.*.import', 'nullable', 'string', 'max:50'],
@@ -184,7 +185,7 @@ class SubjectImportController extends Controller
         return view('admin.subjects.import-preview', [
             'rows' => $rows,
             'notes' => $this->notes($rows),
-            'programs' => Program::whereKey($request->input('programs'))->orderBy('program_code')->get(),
+            'programs' => Program::visibleTo($request->user())->whereKey($request->input('programs'))->orderBy('program_code')->get(),
             'fileName' => 'your document',
             'pages' => 1,
             'usedOcr' => false,

@@ -21,7 +21,7 @@ class RoomIssueController extends Controller
         $category = array_key_exists((string) $request->input('category'), RoomIssue::CATEGORIES) ? $request->input('category') : null;
         $search = $request->input('search');
 
-        $matching = RoomIssue::query()
+        $matching = RoomIssue::visibleTo($request->user())
             ->when($category, fn ($query) => $query->where('category', $category))
             ->when($search, fn ($query) => $query->where(function ($query) use ($search) {
                 $query->where('description', 'like', "%{$search}%")

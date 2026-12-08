@@ -17,6 +17,8 @@ class RoomMaintenanceController extends Controller
 {
     public function store(Request $request, Room $room): RedirectResponse
     {
+        abort_unless($room->isManagedBy($request->user()), 404);
+
         $validated = $request->validate([
             'reason' => ['nullable', 'string', 'max:500'],
             'room_issue_id' => ['nullable', Rule::exists('room_issues', 'id')->where('room_id', $room->id)],
@@ -33,8 +35,10 @@ class RoomMaintenanceController extends Controller
         return back()->with('success', "{$room->room_name} is now under maintenance. Sessions can't be started in it.");
     }
 
-    public function destroy(Room $room): RedirectResponse
+    public function destroy(Request $request, Room $room): RedirectResponse
     {
+        abort_unless($room->isManagedBy($request->user()), 404);
+
         if (! $room->isUnderMaintenance()) {
             return back()->with('error', "{$room->room_name} is not under maintenance.");
         }

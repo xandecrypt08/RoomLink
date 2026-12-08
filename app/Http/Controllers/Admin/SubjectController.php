@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Program;
 use App\Models\Subject;
+use App\Rules\InAdminsCollege;
 use Illuminate\Http\Request;
 
 class SubjectController extends Controller
@@ -31,16 +33,29 @@ class SubjectController extends Controller
         ];
     }
 
+    /**
+     * A College Administrator's subjects belong to at least one of their
+     * college's programs, and only those programs can be chosen.
+     *
+     * @return array<string, list<mixed>>
+     */
+    private function programRules(Request $request): array
+    {
+        return [
+            'programs' => [$request->user()->isCollegeAdmin() ? 'required' : 'nullable', 'array'],
+            'programs.*' => ['integer', 'exists:programs,id', new InAdminsCollege(Program::class, $request->user())],
+        ];
+    }
+
     public function store(Request $request)
     {
         $validated = $request->validate([
             'subject_code' => 'required|string|max:50|unique:subjects,subject_code',
             'subject_name' => 'required|string|max:150',
             'description' => 'nullable|string|max:500',
-            'programs' => 'nullable|array',
-            'programs.*' => 'integer|exists:programs,id',
+            ...$this->programRules($request),
             ...$this->termRules(),
-        ]);
+        ], ['programs.required' => 'Choose at least one of your programs.']);
 
         $subject = Subject::create($validated);
         $subject->programs()->sync(array_fill_keys($validated['programs'] ?? [], $this->term($validated)));
@@ -61,11 +76,10 @@ class SubjectController extends Controller
             ],
             'subject_name' => 'required|string|max:150',
             'description' => 'nullable|string|max:500',
-            'programs' => 'nullable|array',
-            'programs.*' => 'integer|exists:programs,id',
+            ...$this->programRules($request),
             'term_program' => 'nullable|integer',
             ...$this->termRules(),
-        ]);
+        ], ['programs.required' => 'Choose at least one of your programs.']);
 
         $subject->update($validated);
 
@@ -82,6 +96,14 @@ class SubjectController extends Controller
                 : $this->term($validated);
         }
 
+        // A College Administrator only changes their own programs' links; the
+        // subject stays in other colleges' programs.
+        if ($request->user()->isCollegeAdmin()) {
+            foreach ($current->reject(fn ($program) => (int) $program->college_id === (int) $request->user()->college_id) as $programId => $otherProgram) {
+                $links[$programId] = ['year_level' => $otherProgram->pivot->year_level, 'semester' => $otherProgram->pivot->semester];
+            }
+        }
+
         $subject->programs()->sync($links);
 
         return redirect()
@@ -89,8 +111,14 @@ class SubjectController extends Controller
             ->with('success', 'Subject updated successfully.');
     }
 
-    public function destroy(Subject $subject)
+    public function destroy(Request $request, Subject $subject)
     {
+        if ($request->user()->isCollegeAdmin() && $subject->programs()->where(fn ($query) => $query->whereNull('college_id')->orWhere('college_id', '!=', $request->user()->college_id))->exists()) {
+            return redirect()
+                ->route('curriculum.index')
+                ->with('error', 'This subject is also in programs of another college, so it cannot be deleted. Remove it from your programs instead.');
+        }
+
         if ($subject->classSessions()->exists()) {
             return redirect()
                 ->route('curriculum.index')

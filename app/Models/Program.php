@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCollege;
 use Database\Factories\ProgramFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -15,6 +16,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  */
 class Program extends Model
 {
+    use BelongsToCollege;
+
     /** @use HasFactory<ProgramFactory> */
     use HasFactory;
 
@@ -47,5 +50,13 @@ class Program extends Model
             ->orderBy('programs.college_id')
             ->orderBy('programs.program_group')
             ->orderBy('programs.program_code');
+    }
+
+    /**
+     * Programs of the college.
+     */
+    public function scopeForCollege(Builder $query, int $collegeId): void
+    {
+        $query->where('college_id', $collegeId);
     }
 }

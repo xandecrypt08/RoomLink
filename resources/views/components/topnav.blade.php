@@ -1,18 +1,13 @@
 @php
     $user = auth()->user();
 
-    $roleLabel = match ($user?->role) {
-        'admin' => 'System Administrator',
-        'faculty' => 'Faculty',
-        'student' => 'Student',
-        default => '',
-    };
+    $roleLabel = $user?->roleLabel() ?? '';
 
     $initials = strtoupper(
         mb_substr($user?->first_name ?? '', 0, 1).mb_substr($user?->last_name ?? '', 0, 1)
     );
 
-    $hasNotifications = in_array($user?->role, ['faculty', 'admin'], true);
+    $hasNotifications = $user !== null && ($user->isAdmin() || $user->isFaculty());
 
     $unreadCount = $hasNotifications ? $user->unreadNotifications()->count() : 0;
 @endphp

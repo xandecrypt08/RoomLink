@@ -127,7 +127,7 @@ class AdminGroupingTest extends TestCase
 
         $this->actingAs($this->admin)->put(route('users.update', $student), [
             ...$student->only(['first_name', 'last_name', 'employee_student_id', 'email']),
-            'role' => 'admin',
+            'role' => User::ROLE_SUPER_ADMIN,
             'program_id' => $this->bsit->id,
         ])->assertSessionHasNoErrors();
 

@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCollege;
 use Database\Factories\CollegeFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -12,6 +14,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class College extends Model
 {
+    use BelongsToCollege;
+
     /** @use HasFactory<CollegeFactory> */
     use HasFactory;
 
@@ -28,5 +32,21 @@ class College extends Model
     public function departments(): HasMany
     {
         return $this->hasMany(Department::class);
+    }
+
+    /**
+     * The College Administrators of this college.
+     */
+    public function administrators(): HasMany
+    {
+        return $this->hasMany(User::class)->where('role', User::ROLE_COLLEGE_ADMIN);
+    }
+
+    /**
+     * Only the college itself.
+     */
+    public function scopeForCollege(Builder $query, int $collegeId): void
+    {
+        $query->whereKey($collegeId);
     }
 }

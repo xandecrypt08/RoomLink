@@ -1,4 +1,4 @@
-{{-- Account fields shared by the create and edit forms. Expects $faculties and an optional $user or $role (preselected). --}}
+{{-- Account fields shared by the create and edit forms. Expects $faculties, $programs, $roles, $colleges and an optional $user or $role (preselected). --}}
 
 <div class="form-row">
 
@@ -44,7 +44,7 @@
                 Select a role
             </option>
 
-            @foreach(\App\Models\User::ROLES as $value => $label)
+            @foreach($roles as $value => $label)
 
                 <option
                     value="{{ $value }}"
@@ -223,6 +223,33 @@
 </div>
 
 
+<div class="form-group" data-college-admin-only>
+
+    <label for="college_id">
+        College
+    </label>
+
+    <select id="college_id" name="college_id">
+        <option value="">Select the college they manage</option>
+        @foreach($colleges as $college)
+            <option value="{{ $college->id }}" @selected((string) old('college_id', $user->college_id ?? '') === (string) $college->id)>{{ $college->college_name }} ({{ $college->college_code }})</option>
+        @endforeach
+    </select>
+
+    <span class="form-help">
+        A College Administrator manages only this college's programs, subjects, sections, faculty, classes and
+        their rooms' issues.
+    </span>
+
+    @error('college_id')
+        <span class="form-error">
+            {{ $message }}
+        </span>
+    @enderror
+
+</div>
+
+
 <div class="form-group" data-faculty-only>
 
     <label for="faculty_id">
@@ -281,9 +308,12 @@
         // A student's email is their student ID at the university's domain.
         var studentOnly = document.querySelector('[data-student-only]');
         var notStudent = document.querySelector('[data-not-student]');
+        var collegeAdminOnly = document.querySelector('[data-college-admin-only]');
 
         function sync() {
             facultyOnly.hidden = role.value !== 'faculty';
+            collegeAdminOnly.hidden = role.value !== '{{ \App\Models\User::ROLE_COLLEGE_ADMIN }}';
+            document.getElementById('college_id').required = ! collegeAdminOnly.hidden;
             studentOnly.hidden = role.value !== 'student';
             notStudent.hidden = role.value === 'student';
 

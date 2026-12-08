@@ -24,7 +24,9 @@
     </div>
 
     <div class="page-header-actions">
-        <button type="button" class="btn btn-secondary" data-open="college" data-title="Add College">+ College</button>
+        @can('administer-system')
+            <button type="button" class="btn btn-secondary" data-open="college" data-title="Add College">+ College</button>
+        @endcan
         <button type="button" class="btn btn-secondary" data-open="program" data-title="Add Program">+ Program</button>
         <button type="button" class="btn btn-secondary" data-open="import" data-title="Import Subjects from a Document" @if($openImport) data-open-now @endif>Import Subjects</button>
         <button type="button" class="btn btn-primary" data-open="subject" data-title="Add Subject">+ Subject</button>
@@ -90,13 +92,15 @@
             @if($college)
                 <div class="table-actions classroom-building-actions">
                     <button type="button" class="action-view" data-open="program" data-title="Add Program to {{ $college->college_code }}" data-values="{{ json_encode(['college_id' => $college->id]) }}">+ Program</button>
-                    <button type="button" class="action-edit" data-open="college" data-title="Edit College" data-record="{{ $college->id }}" data-values="{{ json_encode($college->only(['college_code', 'college_name'])) }}">Edit college</button>
+                    @can('administer-system')
+                        <button type="button" class="action-edit" data-open="college" data-title="Edit College" data-record="{{ $college->id }}" data-values="{{ json_encode($college->only(['college_code', 'college_name'])) }}">Edit college</button>
 
-                    <form method="POST" action="{{ route('colleges.destroy', $college) }}" onsubmit="return confirm('Delete this college?');">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" class="action-delete">Delete college</button>
-                    </form>
+                        <form method="POST" action="{{ route('colleges.destroy', $college) }}" onsubmit="return confirm('Delete this college?');">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="action-delete">Delete college</button>
+                        </form>
+                    @endcan
                 </div>
             @endif
 

@@ -11,6 +11,7 @@ use App\Models\Program;
 use App\Models\Room;
 use App\Models\Section;
 use App\Models\Subject;
+use App\Rules\InAdminsCollege;
 use App\Support\ClassSessionForm;
 use App\Support\SelectedTerm;
 use Illuminate\Http\JsonResponse;
@@ -18,6 +19,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -31,8 +33,10 @@ class ClassSessionController extends Controller
 {
     public function index(Request $request): View
     {
+        $user = $request->user();
+
         return view('admin.schedules.index', [
-            'schedules' => ClassSession::with(['room.floor.building', 'faculty', 'subject', 'section'])
+            'schedules' => ClassSession::visibleTo($user)->with(['room.floor.building', 'faculty', 'subject', 'section'])
                 ->inTerm(SelectedTerm::get())
                 ->orderedByWeek()
                 ->get(),
@@ -42,10 +46,10 @@ class ClassSessionController extends Controller
                 ->orderByDesc('school_year')
                 ->orderByDesc('semester')
                 ->get(),
-            'sections' => Section::with('program.college')->withCount(['classSessions' => fn ($query) => $query->inTerm(SelectedTerm::get())])->orderBy('section_name')->get(),
-            'sectionPrograms' => Program::with('college')->inListOrder()->get(),
-            'subjects' => Subject::orderBy('subject_code')->get(['id', 'subject_code', 'subject_name']),
-            'faculties' => Faculty::orderBy('last_name')->orderBy('first_name')->get(),
+            'sections' => Section::visibleTo($user)->with('program.college')->withCount(['classSessions' => fn ($query) => $query->inTerm(SelectedTerm::get())])->orderBy('section_name')->get(),
+            'sectionPrograms' => Program::visibleTo($user)->with('college')->inListOrder()->get(),
+            'subjects' => Subject::visibleTo($user)->orderBy('subject_code')->get(['id', 'subject_code', 'subject_name']),
+            'faculties' => Faculty::visibleTo($user)->orderBy('last_name')->orderBy('first_name')->get(),
             'rooms' => Room::with('floor.building')->orderBy('room_name')->get(),
             'search' => $request->input('search'),
             // Links from other pages open a form straight away.
@@ -75,6 +79,8 @@ class ClassSessionController extends Controller
     {
         $term = SelectedTerm::fromForm($request);
         $class = [...$form->validated($request), 'academic_term_id' => $term->id];
+
+        $this->rejectOtherColleges($request, $class);
 
         $saved = $form->create($class);
 
@@ -108,7 +114,7 @@ class ClassSessionController extends Controller
 
         $validated = $request->validate([
             'from_term_id' => ['required', 'exists:academic_terms,id', Rule::notIn([$to->id])],
-            'faculty_id' => ['nullable', 'exists:faculties,id'],
+            'faculty_id' => ['nullable', 'exists:faculties,id', new InAdminsCollege(Faculty::class, $request->user())],
         ], [
             'from_term_id.required' => 'Choose the semester to copy from.',
             'from_term_id.not_in' => 'Choose a different semester to copy from.',
@@ -118,6 +124,7 @@ class ClassSessionController extends Controller
             AcademicTerm::findOrFail($validated['from_term_id']),
             $to,
             isset($validated['faculty_id']) ? Faculty::find($validated['faculty_id']) : null,
+            $request->user()->isCollegeAdmin() ? $request->user()->college_id : null,
         );
 
         SelectedTerm::set($to);
@@ -152,11 +159,39 @@ class ClassSessionController extends Controller
 
     public function update(Request $request, ClassSession $schedule, ClassSessionForm $form): RedirectResponse
     {
-        $form->update($schedule, [...$form->validated($request), 'academic_term_id' => $schedule->academic_term_id]);
+        $class = [...$form->validated($request), 'academic_term_id' => $schedule->academic_term_id];
+
+        $this->rejectOtherColleges($request, $class);
+
+        $form->update($schedule, $class);
 
         return redirect()
             ->route('schedules.index')
             ->with('success', 'Class session updated successfully.');
+    }
+
+    /**
+     * A College Administrator's class is taught by their college's faculty or
+     * held for one of their college's sections.
+     *
+     * @param  array<string, mixed>  $class
+     */
+    private function rejectOtherColleges(Request $request, array $class): void
+    {
+        $user = $request->user();
+
+        if (! $user->isCollegeAdmin()) {
+            return;
+        }
+
+        $ownFaculty = Faculty::visibleTo($user)->whereKey($class['faculty_id'])->exists();
+        $ownSection = filled($class['section_id'] ?? null) && Section::visibleTo($user)->whereKey($class['section_id'])->exists();
+
+        if (! $ownFaculty && ! $ownSection) {
+            throw ValidationException::withMessages([
+                'faculty_id' => 'Choose a faculty member of your college, or a section of one of your programs.',
+            ]);
+        }
     }
 
     public function destroy(ClassSession $schedule): RedirectResponse

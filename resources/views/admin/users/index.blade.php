@@ -15,7 +15,11 @@
         <h1>User Accounts</h1>
 
         <p>
-            Manage login accounts for administrators, faculty members, and students.
+            @if(auth()->user()->isCollegeAdmin())
+                Manage login accounts for the faculty members and students of {{ auth()->user()->college?->college_name }}.
+            @else
+                Manage login accounts for administrators, faculty members, and students.
+            @endif
         </p>
 
     </div>
@@ -35,10 +39,10 @@
         @endif
 
         <a
-            href="{{ route('users.create', ['role' => $role]) }}"
+            href="{{ route('users.create', ['role' => $role === 'admin' ? \App\Models\User::ROLE_COLLEGE_ADMIN : $role]) }}"
             class="btn-primary"
         >
-            + Add {{ \App\Models\User::ROLES[$role] }}
+            + Add {{ $role === 'admin' ? 'Administrator' : \App\Models\User::ROLES[$role] }}
         </a>
 
     </div>
@@ -66,7 +70,7 @@
 
 <nav class="page-tabs" aria-label="Account types">
 
-    @foreach(\App\Models\User::ROLE_PAGES as $value => $label)
+    @foreach($pages as $value => $label)
 
         <a
             href="{{ route('users.index', array_filter(['role' => $value, 'search' => $search])) }}"
@@ -142,7 +146,7 @@
 
                         <th>Name</th>
                         <th>{{ $role === 'student' ? 'Student Number' : 'Employee Number' }}</th>
-                        <th>{{ $role === 'student' ? 'Program' : 'Department' }}</th>
+                        <th>{{ match ($role) { 'student' => 'Program', 'admin' => 'College / Department', default => 'Department' } }}</th>
                         @if($role === 'faculty')
                             <th>Faculty Record</th>
                         @endif
@@ -166,6 +170,7 @@
                                 ? $user->faculty->departmentUnit->college->college_code.' · '.$user->faculty->departmentUnit->department_name
                                 : ($user->faculty ? 'Not in a unit yet' : 'No faculty record'),
                             'student' => $user->program ? $user->program->program_code.' · '.$user->program->program_name : 'Program not set',
+                            'admin' => $user->isSuperAdmin() ? 'Super Administrator' : 'College Administrators',
                             default => null,
                         })
 
@@ -201,7 +206,11 @@
 
 
                             <td>
-                                {{ $user->department ?: '—' }}
+                                @if($user->isCollegeAdmin())
+                                    {{ $user->college?->college_name ?? '—' }}
+                                @else
+                                    {{ $user->department ?: '—' }}
+                                @endif
                             </td>
 
 
@@ -326,7 +335,7 @@
         </div>
         <div class="form-group">
             <label for="student_program">Program</label>
-            <select id="student_program" name="program_id">
+            <select id="student_program" name="program_id" @if(auth()->user()->isCollegeAdmin()) required @endif>
                 <option value="">Not set</option>
                 @foreach($programs->groupBy(fn ($program) => $program->college?->college_name ?? 'Other programs') as $collegeName => $collegePrograms)
                     <optgroup label="{{ $collegeName }}">
@@ -336,7 +345,7 @@
                     </optgroup>
                 @endforeach
             </select>
-            <span class="form-help">Optional, given to every student in this list. Students are listed by program.</span>
+            <span class="form-help">{{ auth()->user()->isCollegeAdmin() ? 'Given to every student in this list.' : 'Optional, given to every student in this list.' }} Students are listed by program.</span>
         </div>
         <p class="form-help">
             Each student's email will be their student ID, for example 2401361{{ '@'.\App\Models\User::STUDENT_EMAIL_DOMAIN }}.

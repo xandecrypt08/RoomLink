@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\College;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -58,12 +59,24 @@ class UserFactory extends Factory
     }
 
     /**
-     * Indicate that the user is an administrator.
+     * Indicate that the user is the Super Administrator.
      */
     public function admin(): static
     {
         return $this->state(fn (array $attributes) => [
-            'role' => 'admin',
+            'role' => User::ROLE_SUPER_ADMIN,
+            'college_id' => null,
+        ]);
+    }
+
+    /**
+     * Indicate that the user is a College Administrator of the college.
+     */
+    public function collegeAdmin(?College $college = null): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => User::ROLE_COLLEGE_ADMIN,
+            'college_id' => $college?->id ?? College::factory(),
         ]);
     }
 

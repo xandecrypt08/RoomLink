@@ -34,7 +34,7 @@
 
 
         <div class="sidebar-section-label">
-            CAMPUS MANAGEMENT
+            {{ auth()->user()->isCollegeAdmin() ? 'CAMPUSES AND ROOMS' : 'CAMPUS MANAGEMENT' }}
         </div>
 
         <x-campus-menu />
@@ -83,7 +83,7 @@
             <span>Room Issues</span>
 
             @php
-                $pendingIssues = \App\Models\RoomIssue::where('status', \App\Models\RoomIssue::STATUS_PENDING)->count();
+                $pendingIssues = \App\Models\RoomIssue::visibleTo(auth()->user())->where('status', \App\Models\RoomIssue::STATUS_PENDING)->count();
             @endphp
 
             @if($pendingIssues > 0)

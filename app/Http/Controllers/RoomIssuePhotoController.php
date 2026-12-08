@@ -16,7 +16,7 @@ class RoomIssuePhotoController extends Controller
     {
         $user = $request->user();
 
-        abort_unless($user->isAdmin() || $roomIssue->reported_by === $user->id, 403);
+        abort_unless(($user->isAdmin() && $roomIssue->isVisibleTo($user)) || $roomIssue->reported_by === $user->id, 403);
         abort_if(! $roomIssue->photo || ! Storage::disk('local')->exists($roomIssue->photo), 404);
 
         return Storage::disk('local')->response($roomIssue->photo, null, ['Cache-Control' => 'private, max-age=604800']);

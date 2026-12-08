@@ -60,6 +60,11 @@ class ProgramController extends Controller
             'program_group' => trim((string) $request->input('program_group')) ?: null,
         ]);
 
+        // A College Administrator's programs are always in their college.
+        if ($request->user()->isCollegeAdmin()) {
+            $request->merge(['college_id' => $request->user()->college_id]);
+        }
+
         return $request->validate([
             'college_id' => ['nullable', 'integer', 'exists:colleges,id'],
             'program_code' => [

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Exceptions\RoomIssueException;
+use App\Models\Concerns\BelongsToCollege;
 use App\Notifications\RoomIssueUpdated;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -17,7 +18,7 @@ use Illuminate\Support\Facades\DB;
  */
 class RoomIssue extends Model
 {
-    use HasFactory;
+    use BelongsToCollege, HasFactory;
 
     public const CATEGORY_QR = 'qr_code';
 
@@ -187,5 +188,13 @@ class RoomIssue extends Model
         if ($this->reporter->exists && ! $this->reporter->is($user)) {
             $this->reporter->notify(new RoomIssueUpdated($this, $note));
         }
+    }
+
+    /**
+     * Issues in rooms the college's classes use.
+     */
+    public function scopeForCollege(Builder $query, int $collegeId): void
+    {
+        $query->whereHas('room', fn (Builder $room) => $room->usedByCollege($collegeId));
     }
 }

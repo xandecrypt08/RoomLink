@@ -56,7 +56,7 @@
 
         </form>
 
-        @if(! $selected->is_current && auth()->user()->isAdmin())
+        @if(! $selected->is_current && auth()->user()->isSuperAdmin())
 
             <form
                 method="POST"

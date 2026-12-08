@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCollege;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -11,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ClassSession extends Model
 {
-    use HasFactory;
+    use BelongsToCollege, HasFactory;
 
     protected $table = 'class_sessions';
 
@@ -157,5 +158,15 @@ class ClassSession extends Model
     public function section()
     {
         return $this->belongsTo(Section::class);
+    }
+
+    /**
+     * Classes taught by the college's faculty or held for its sections.
+     */
+    public function scopeForCollege(Builder $query, int $collegeId): void
+    {
+        $query->where(fn (Builder $classes) => $classes
+            ->whereHas('faculty', fn (Builder $faculty) => $faculty->forCollege($collegeId))
+            ->orWhereHas('section', fn (Builder $section) => $section->forCollege($collegeId)));
     }
 }

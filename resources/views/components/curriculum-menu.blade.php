@@ -4,7 +4,7 @@
     in the full subject list. Behaviour is in public/js/sidebar-menu.js.
 --}}
 @php
-    $menuColleges = \App\Models\Program::with('college')->inListOrder()->get()
+    $menuColleges = \App\Models\Program::with('college')->visibleTo(auth()->user())->inListOrder()->get()
         ->groupBy(fn ($program) => $program->college?->college_name ?? 'Other programs');
 @endphp
 
