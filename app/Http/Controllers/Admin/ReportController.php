@@ -24,40 +24,60 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class ReportController extends Controller
 {
+    /**
+     * What the utilization report can be narrowed to.
+     */
+    private const OUTCOMES = ['held' => 'Held', 'late' => 'Started late', 'not_started' => 'Not started'];
+
     public function utilization(Request $request): View|StreamedResponse
     {
         $filters = ReportFilters::fromRequest($request);
 
-        $sessions = $this->inPeriod(RoomSession::query(), $filters, 'started_at')
-            ->where('status', '!=', RoomSession::STATUS_NOT_HELD);
+        $outcome = $request->query('outcome');
+        $outcome = is_string($outcome) && array_key_exists($outcome, self::OUTCOMES) ? $outcome : null;
+
+        $sessions = $this->inRooms(RoomSession::query(), $filters)
+            ->loggedBetween($filters->from->startOfDay(), $filters->to->endOfDay())
+            ->where('status', '!=', RoomSession::STATUS_NOT_HELD)
+            ->when($outcome === 'not_started', fn ($query) => $query->where('status', RoomSession::STATUS_NOT_STARTED))
+            ->when(in_array($outcome, ['held', 'late'], true), fn ($query) => $query->where('status', '!=', RoomSession::STATUS_NOT_STARTED))
+            ->when($outcome === 'late', fn ($query) => $query->whereNotNull('missed_start_at'));
 
         if ($request->boolean('export')) {
             return CsvExport::download(
                 "classroom-utilization-{$filters->period()}.csv",
-                ['Campus', 'Building', 'Classroom', 'Faculty', 'Subject', 'Descriptive Title', 'Section', 'Started', 'Ended', 'Duration (minutes)'],
-                (clone $sessions)->with(self::SESSION_DETAILS)->orderBy('started_at')->lazy()->map(fn (RoomSession $session): array => [
+                ['Campus', 'Building', 'Classroom', 'Faculty', 'Subject', 'Descriptive Title', 'Section', 'Started', 'Ended', 'Duration (minutes)', 'Status', 'Missed Start'],
+                (clone $sessions)->with(self::SESSION_DETAILS)->orderByRaw('coalesce(started_at, missed_start_at)')->orderBy('id')->lazy()->map(fn (RoomSession $session): array => [
                     $session->room->floor?->building?->campus?->campus_name,
                     $session->room->floor?->building?->building_name,
                     $session->room->room_name,
                     $session->faculty->full_name,
-                    $session->classSession?->subject?->subject_code ?? 'Temporary session',
+                    $session->classSession?->subject?->subject_code ?? ($session->wasNotStarted() ? 'Deleted class' : 'Temporary session'),
                     $session->classSession?->subject?->subject_name,
                     $session->classSession?->section?->section_name,
-                    $session->started_at->format('Y-m-d H:i'),
-                    $session->ended_at?->format('Y-m-d H:i') ?? 'In session',
+                    $session->started_at?->format('Y-m-d H:i'),
+                    $session->ended_at?->format('Y-m-d H:i') ?? ($session->isActive() ? 'In session' : null),
                     $session->durationMinutes(),
+                    $session->wasNotStarted() ? 'Not started' : ($session->wasStartedLate() ? 'Started late' : 'Held'),
+                    $session->missed_start_at?->format('Y-m-d H:i'),
                 ]),
             );
         }
 
-        $minutesByRoom = (clone $sessions)->get(['id', 'room_id', 'status', 'started_at', 'ended_at'])
+        // A class nobody started is in the log, but is not use of the room.
+        $minutesByRoom = (clone $sessions)
+            ->where('status', '!=', RoomSession::STATUS_NOT_STARTED)
+            ->get(['id', 'room_id', 'status', 'started_at', 'ended_at'])
             ->groupBy('room_id')
             ->map(fn ($roomSessions) => ['sessions' => $roomSessions->count(), 'minutes' => $roomSessions->sum(fn (RoomSession $session) => $session->durationMinutes())])
             ->sortByDesc('minutes');
 
         return view('admin.reports.utilization', [
             ...$this->filterOptions($filters),
-            'sessions' => $sessions->with(self::SESSION_DETAILS)->latest('started_at')->paginate($this->rowsPerPage($request))->withQueryString(),
+            'outcome' => $outcome,
+            'outcomes' => self::OUTCOMES,
+            'notStartedCount' => (clone $sessions)->where('status', RoomSession::STATUS_NOT_STARTED)->count(),
+            'sessions' => $sessions->with(self::SESSION_DETAILS)->orderByRaw('coalesce(started_at, missed_start_at) desc')->paginate($this->rowsPerPage($request))->withQueryString(),
             'minutesByRoom' => $minutesByRoom,
             'roomsById' => Room::with('floor.building')->findMany($minutesByRoom->keys())->keyBy('id'),
         ]);
@@ -185,10 +205,15 @@ class ReportController extends Controller
 
     private function inPeriod(Builder $query, ReportFilters $filters, string $column): Builder
     {
+        return $this->inRooms($query, $filters)
+            ->whereBetween($column, [$filters->from->startOfDay(), $filters->to->endOfDay()]);
+    }
+
+    private function inRooms(Builder $query, ReportFilters $filters): Builder
+    {
         // A College Administrator reports on their college's sessions and rooms.
         return $query
             ->visibleTo(auth()->user())
-            ->whereBetween($column, [$filters->from->startOfDay(), $filters->to->endOfDay()])
             ->whereHas('room', fn ($rooms) => $filters->applyToRooms($rooms));
     }
 

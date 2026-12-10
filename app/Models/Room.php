@@ -191,11 +191,26 @@ class Room extends Model
     }
 
     /**
-     * Find the active class session scheduled in this room at the given moment.
+     * Find the active class session scheduled in this room at the given
+     * moment. A class nobody started in time no longer holds the room.
      */
     public function scheduledClassSessionAt(CarbonInterface $moment): ?ClassSession
     {
-        return $this->classSessions()
+        return $this->classOngoingAt($moment, $this->classSessions()->notReleasedOn($moment));
+    }
+
+    /**
+     * The class whose time it is but which nobody started in time, so the
+     * room was released.
+     */
+    public function releasedClassSessionAt(CarbonInterface $moment): ?ClassSession
+    {
+        return $this->classOngoingAt($moment, $this->classSessions()->releasedOn($moment));
+    }
+
+    private function classOngoingAt(CarbonInterface $moment, HasMany $classes): ?ClassSession
+    {
+        return $classes
             ->with(['faculty', 'subject', 'section'])
             ->inCurrentTerm()
             ->where('day', ClassSession::dayCodeFor($moment))

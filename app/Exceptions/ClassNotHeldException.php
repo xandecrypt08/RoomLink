@@ -31,6 +31,11 @@ class ClassNotHeldException extends RuntimeException
         return new self("{$schedule->subject->subject_code} is already cancelled on {$date->format('l, M j')}.");
     }
 
+    public static function notStartedInTime(ClassSession $schedule): self
+    {
+        return new self("{$schedule->subject->subject_code} was already recorded as not started today.");
+    }
+
     public static function alreadyHeld(ClassSession $schedule): self
     {
         return new self("{$schedule->subject->subject_code} was already held today and cannot be marked as not held.");

@@ -88,6 +88,12 @@ class DashboardController extends Controller
             'sessionsToday' => $todaysSessions->count(),
             'minutesToday' => $todaysSessions->sum(fn (RoomSession $session) => $session->durationMinutes()),
             'roomsUsedToday' => $todaysSessions->unique('room_id')->count(),
+            'notStartedToday' => RoomSession::visibleTo($user)
+                ->where('status', RoomSession::STATUS_NOT_STARTED)
+                ->onDay($now)
+                ->with(['room', 'faculty', 'classSession.subject', 'classSession.section'])
+                ->latest('missed_start_at')
+                ->get(),
             'updatedAt' => $now,
         ];
     }

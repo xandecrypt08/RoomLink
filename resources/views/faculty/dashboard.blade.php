@@ -210,6 +210,12 @@
                 </div>
             </div>
 
+            @if(! $activeSession && $todaysSessionStatuses->get($currentClass->id)?->contains('not_started'))
+                <div class="alert alert-warning verify-message">
+                    This class was marked as not started and its room was released. You can still start it while the room is free.
+                </div>
+            @endif
+
             @if(! $activeSession)
                 <div class="scan-hint">
                     <span class="scan-hint-icon" aria-hidden="true"><x-icon name="scan" /></span>
@@ -364,6 +370,8 @@
                                     <span class="room-status status-maintenance">Not Held</span>
                                 @elseif($isRunning)
                                     <span class="room-status status-occupied">In Session</span>
+                                @elseif($sessionStatuses->contains('not_started'))
+                                    <span class="room-status status-maintenance">Not Started</span>
                                 @elseif($sessionStatuses->isNotEmpty())
                                     <span class="room-status status-available">Held</span>
                                 @elseif($currentClass && $currentClass->id === $schedule->id)

@@ -18,6 +18,9 @@ class StartRoomSession
      * $startedVia records how the session was started (RoomSession::STARTED_VIA_*);
      * a manual start keeps the faculty member's reason for not scanning.
      *
+     * For a class already logged today as not started this is a late start:
+     * that record becomes the session, so the log shows the real start time.
+     *
      * @throws RoomUnavailableException when the room is under maintenance or already in use.
      */
     public function handle(
@@ -39,14 +42,21 @@ class StartRoomSession
                     throw RoomUnavailableException::occupied($room);
                 }
 
-                $session = $room->roomSessions()->create([
+                $session = $classSession?->roomSessions()
+                    ->where('status', RoomSession::STATUS_NOT_STARTED)
+                    ->onDay(now())
+                    ->first() ?? new RoomSession;
+
+                $session->fill([
+                    'room_id' => $room->id,
                     'faculty_id' => $faculty->id,
                     'class_session_id' => $classSession?->id,
                     'status' => RoomSession::STATUS_ACTIVE,
                     'started_via' => $startedVia,
                     'manual_start_reason' => $startedVia === RoomSession::STARTED_VIA_MANUAL ? $manualStartReason : null,
                     'started_at' => now(),
-                ]);
+                    'reason' => null,
+                ])->save();
 
                 $room->update(['status' => 'occupied']);
 

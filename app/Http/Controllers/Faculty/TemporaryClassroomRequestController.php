@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Faculty;
 
+use App\Actions\ReleaseUnattendedRooms;
 use App\Http\Controllers\Controller;
 use App\Models\ClassSession;
 use App\Models\Faculty;
@@ -70,8 +71,12 @@ class TemporaryClassroomRequestController extends Controller
 
         $code = trim((string) $request->query('code', ''));
 
+        // The faculty member's class that needs another room, if they came from it.
+        $forClassId = $request->integer('class');
+
         $room = null;
         $scheduledSession = null;
+        $releasedSession = null;
         $retiredQrCode = null;
 
         if ($code !== '') {
@@ -80,6 +85,7 @@ class TemporaryClassroomRequestController extends Controller
                 ->first();
 
             $scheduledSession = $room?->scheduledClassSessionAt(now());
+            $releasedSession = $scheduledSession === null ? $room?->releasedClassSessionAt(now()) : null;
 
             if ($room === null) {
                 $retiredQrCode = RetiredQrCode::with('room')->where('qr_code', $code)->first();
@@ -97,8 +103,10 @@ class TemporaryClassroomRequestController extends Controller
         return view('faculty.temporary-requests.create', compact(
             'faculty',
             'code',
+            'forClassId',
             'room',
             'scheduledSession',
+            'releasedSession',
             'mySessionsToday',
             'retiredQrCode'
         ));
@@ -130,7 +138,9 @@ class TemporaryClassroomRequestController extends Controller
 
         $scheduledSession = $room->scheduledClassSessionAt(now());
 
-        if ($scheduledSession && $scheduledSession->faculty_id === $faculty->id) {
+        $releasedSession = $scheduledSession === null ? $room->releasedClassSessionAt(now()) : null;
+
+        if (($scheduledSession ?? $releasedSession)?->faculty_id === $faculty->id) {
             return back()
                 ->withInput()
                 ->withErrors([
@@ -169,16 +179,18 @@ class TemporaryClassroomRequestController extends Controller
 
         /*
          * With no class in the room there is nobody to ask, so the request
-         * is approved at once. The approval only holds while the room stays free.
+         * is approved at once. The approval only holds while the room stays
+         * free: for a class nobody started in time, until that class ends.
          */
         $temporaryRequest = TemporaryClassroomRequest::create([
             'requester_id' => $faculty->id,
             'requester_class_session_id' => $validated['requester_class_session_id'] ?? null,
             'room_id' => $room->id,
-            'scheduled_class_session_id' => $scheduledSession?->id,
+            'scheduled_class_session_id' => ($scheduledSession ?? $releasedSession)?->id,
             'scheduled_faculty_id' => $scheduledSession?->faculty_id,
             'reason' => $validated['reason'],
             'status' => $scheduledSession ? 'pending' : 'approved',
+            'decision_note' => $releasedSession ? ReleaseUnattendedRooms::REQUEST_NOTE : null,
             'decided_at' => $scheduledSession ? null : now(),
         ]);
 
@@ -188,9 +200,11 @@ class TemporaryClassroomRequestController extends Controller
 
         return redirect()
             ->route('faculty.temporary-requests.index')
-            ->with('success', $scheduledSession
-                ? 'Request submitted. The scheduled faculty has been notified.'
-                : 'No class is scheduled in this room right now, so your request was approved. You can start your session.');
+            ->with('success', match (true) {
+                $scheduledSession !== null => 'Request submitted. The scheduled faculty has been notified.',
+                $releasedSession !== null => 'The class scheduled in this room was not started, so your request was approved. You can start your session.',
+                default => 'No class is scheduled in this room right now, so your request was approved. You can start your session.',
+            });
     }
 
     /**

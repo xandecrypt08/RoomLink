@@ -7,6 +7,7 @@
 @php
     $hours = fn (int $minutes): string => intdiv($minutes, 60).'h '.str_pad((string) ($minutes % 60), 2, '0', STR_PAD_LEFT).'m';
     $totalMinutes = (int) $minutesByRoom->sum('minutes');
+    $heldCount = (int) $minutesByRoom->sum('sessions');
 @endphp
 
 <div class="page-header">
@@ -20,10 +21,10 @@
 @include('admin.reports.partials.filters', ['route' => 'reports.utilization'])
 
 <div class="dashboard-stats">
-    <div class="dashboard-stat-card"><div class="stat-content"><span>Sessions</span><strong>{{ $sessions->total() }}</strong></div></div>
+    <div class="dashboard-stat-card"><div class="stat-content"><span>Sessions</span><strong>{{ $heldCount }}</strong><small>{{ $notStartedCount }} not started</small></div></div>
     <div class="dashboard-stat-card"><div class="stat-content"><span>Total Time Used</span><strong>{{ $hours($totalMinutes) }}</strong></div></div>
     <div class="dashboard-stat-card"><div class="stat-content"><span>Rooms Used</span><strong>{{ $minutesByRoom->count() }}</strong></div></div>
-    <div class="dashboard-stat-card"><div class="stat-content"><span>Average Session</span><strong>{{ $hours($sessions->total() ? intdiv($totalMinutes, $sessions->total()) : 0) }}</strong></div></div>
+    <div class="dashboard-stat-card"><div class="stat-content"><span>Average Session</span><strong>{{ $hours($heldCount ? intdiv($totalMinutes, $heldCount) : 0) }}</strong></div></div>
 </div>
 
 @if($minutesByRoom->isNotEmpty())
@@ -49,7 +50,7 @@
 
 <div class="content-card">
 
-    <div class="table-toolbar"><div><h2>Sessions</h2><span class="table-count">{{ $sessions->total() }} {{ Str::plural('session', $sessions->total()) }}</span></div></div>
+    <div class="table-toolbar"><div><h2>Sessions</h2><span class="table-count">{{ $sessions->total() }} {{ Str::plural('record', $sessions->total()) }}</span></div></div>
 
     @if($sessions->isEmpty())
         <div class="empty-state">
@@ -70,16 +71,27 @@
                             </td>
                             <td>{{ $session->faculty->full_name }}</td>
                             <td>
-                                <div class="table-primary">{{ $session->classSession?->subject?->subject_code ?? 'Temporary session' }}</div>
+                                <div class="table-primary">{{ $session->classSession?->subject?->subject_code ?? ($session->wasNotStarted() ? 'Deleted class' : 'Temporary session') }}</div>
                                 <div class="table-secondary">{{ $session->classSession?->subject?->subject_name }}</div>
                             </td>
                             <td>{{ $session->classSession?->section?->section_name ?? '—' }}</td>
                             <td class="nowrap">
-                                <div class="table-primary">{{ $session->started_at->format('M j, Y') }}</div>
-                                <div class="table-secondary">{{ $session->started_at->format('g:i A') }} – {{ $session->ended_at?->format('g:i A') ?? 'now' }}</div>
+                                <div class="table-primary">{{ ($session->started_at ?? $session->missed_start_at)->format('M j, Y') }}</div>
+                                @if($session->wasNotStarted())
+                                    <div class="table-secondary">Scheduled {{ $session->missed_start_at->format('g:i A') }}</div>
+                                @else
+                                    <div class="table-secondary">{{ $session->started_at->format('g:i A') }} – {{ $session->ended_at?->format('g:i A') ?? 'now' }}</div>
+                                @endif
                             </td>
                             <td class="nowrap">
-                                {{ $hours($session->durationMinutes()) }}
+                                @if($session->wasNotStarted())
+                                    <span class="room-status status-maintenance" title="{{ $session->reason }}">Not Started</span>
+                                @else
+                                    {{ $hours($session->durationMinutes()) }}
+                                @endif
+                                @if($session->wasStartedLate())
+                                    <div class="table-secondary">Started late</div>
+                                @endif
                                 @if($session->isActive())
                                     <div class="table-secondary">In session</div>
                                 @endif

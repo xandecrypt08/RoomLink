@@ -52,6 +52,10 @@ class MarkClassNotHeld
                 return $this->endRoomSession->handle($activeSession, RoomSession::STATUS_NOT_HELD, $reason);
             }
 
+            if ($todaysSessions->contains('status', RoomSession::STATUS_NOT_STARTED)) {
+                throw ClassNotHeldException::notStartedInTime($schedule);
+            }
+
             if ($todaysSessions->isNotEmpty()) {
                 throw ClassNotHeldException::alreadyHeld($schedule);
             }

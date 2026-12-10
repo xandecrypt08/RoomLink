@@ -22,6 +22,7 @@ class StudentDashboardController extends Controller
             'classSessions' => fn ($query) => $query
                 ->with('subject')
                 ->inCurrentTerm()
+                ->notReleasedOn($now)
                 ->where('day', ClassSession::dayCodeFor($now))
                 ->where('status', 'active')
                 ->orderBy('start_time'),
@@ -43,7 +44,8 @@ class StudentDashboardController extends Controller
 
     /**
      * Whether a room is free now, from its status and today's classes. A room
-     * whose class is scheduled now but hasn't started isn't free.
+     * whose class is scheduled now but hasn't started isn't free, until the
+     * class is logged as not started.
      *
      * @return array{free: bool, note: string|null}
      */
