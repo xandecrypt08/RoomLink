@@ -44,6 +44,7 @@ class ClassroomSessionController extends Controller
         $schedule = null;
         $blocker = null;
         $approvedRequest = null;
+        $lostClass = null;
 
         if ($room === null) {
             $retiredQrCode = RetiredQrCode::with('room')->where('qr_code', $code)->first();
@@ -51,7 +52,7 @@ class ClassroomSessionController extends Controller
             $blocker = $retiredQrCode?->replacedMessage()
                 ?? 'This QR code does not belong to any RoomLink classroom. Report the damaged QR code to the administrator.';
         } else {
-            [$schedule, $blocker, $approvedRequest] = $this->verify($room, $faculty);
+            [$schedule, $blocker, $approvedRequest, $lostClass] = $this->verify($room, $faculty);
         }
 
         return view('faculty.sessions.scan', compact(
@@ -59,7 +60,8 @@ class ClassroomSessionController extends Controller
             'code',
             'schedule',
             'blocker',
-            'approvedRequest'
+            'approvedRequest',
+            'lostClass'
         ));
     }
 
@@ -113,7 +115,7 @@ class ClassroomSessionController extends Controller
     {
         $room->load('floor.building.campus');
 
-        [$schedule, $blocker, $approvedRequest] = $this->verify($room, $request->user()->faculty);
+        [$schedule, $blocker, $approvedRequest, $lostClass] = $this->verify($room, $request->user()->faculty);
 
         return view('faculty.sessions.scan', [
             'room' => $room,
@@ -121,6 +123,7 @@ class ClassroomSessionController extends Controller
             'schedule' => $schedule,
             'blocker' => $blocker,
             'approvedRequest' => $approvedRequest,
+            'lostClass' => $lostClass,
             'manual' => true,
         ]);
     }
@@ -233,14 +236,15 @@ class ClassroomSessionController extends Controller
      * The session is linked to the class they named in the request, if any.
      *
      * Returns the class to link, the reason the session cannot start (null if
-     * it can), and the approved request being used (if any).
+     * it can), the approved request being used (if any), and the faculty
+     * member's own class if someone took the room after it was released.
      *
-     * @return array{0: ?ClassSession, 1: ?string, 2: ?TemporaryClassroomRequest}
+     * @return array{0: ?ClassSession, 1: ?string, 2: ?TemporaryClassroomRequest, 3: ?ClassSession}
      */
     private function verify(Room $room, ?Faculty $faculty): array
     {
         if ($faculty === null) {
-            return [null, 'Your account is not linked to a faculty record yet. Please contact the administrator.', null];
+            return [null, 'Your account is not linked to a faculty record yet. Please contact the administrator.', null, null];
         }
 
         // A session someone forgot to end must not block this one.
@@ -248,26 +252,32 @@ class ClassroomSessionController extends Controller
         $room->refresh();
 
         if ($room->isUnderMaintenance()) {
-            return [null, "{$room->room_name} is under maintenance and cannot be used right now.", null];
+            return [null, "{$room->room_name} is under maintenance and cannot be used right now.", null, null];
         }
 
         $roomSession = $room->activeSession()->with('faculty')->first();
 
         if ($roomSession !== null) {
             if ($roomSession->faculty_id === $faculty->id) {
-                return [null, "You already have an active session in {$room->room_name}.", null];
+                return [null, "You already have an active session in {$room->room_name}.", null, null];
             }
 
-            return [null, "{$room->room_name} is currently occupied by {$roomSession->faculty->full_name}.", null];
+            $lostClass = $room->releasedClassSessionAt(now());
+
+            if ($lostClass?->faculty_id === $faculty->id) {
+                return [null, "{$room->room_name} was released because {$lostClass->subject->subject_code} was not started in time, and {$roomSession->faculty->full_name} is now using it. Request another room for your class.", null, $lostClass];
+            }
+
+            return [null, "{$room->room_name} is currently occupied by {$roomSession->faculty->full_name}.", null, null];
         }
 
         $ownActiveSession = $faculty->roomSessions()->active()->with('room')->first();
 
         if ($ownActiveSession !== null) {
-            return [null, "You still have an active session in {$ownActiveSession->room->room_name}. End it before starting a new one.", null];
+            return [null, "You still have an active session in {$ownActiveSession->room->room_name}. End it before starting a new one.", null, null];
         }
 
-        $schedule = $this->scheduledClassFor($room);
+        $schedule = $this->scheduledClassFor($room, $faculty);
 
         if ($schedule === null || $schedule->faculty_id !== $faculty->id) {
             $approvedRequest = $this->approvedRequestFor($room, $faculty, $schedule);
@@ -279,32 +289,35 @@ class ClassroomSessionController extends Controller
                     $requesterClass = null;
                 }
 
-                return [$requesterClass, null, $approvedRequest];
+                return [$requesterClass, null, $approvedRequest, null];
             }
         }
 
         if ($schedule === null) {
-            return [null, "There is no class scheduled in {$room->room_name} right now. Classes can be started up to ".self::EARLY_START_MINUTES.' minutes before their scheduled time. To use it anyway, submit a temporary classroom request.', null];
+            return [null, "There is no class scheduled in {$room->room_name} right now. Classes can be started up to ".self::EARLY_START_MINUTES.' minutes before their scheduled time. To use it anyway, submit a temporary classroom request.', null, null];
         }
 
         if ($schedule->faculty_id !== $faculty->id) {
-            return [null, "{$room->room_name} is scheduled for {$schedule->faculty->full_name} ({$schedule->subject->subject_code}) right now. Submit a temporary classroom request to use this room.", null];
+            return [null, "{$room->room_name} is scheduled for {$schedule->faculty->full_name} ({$schedule->subject->subject_code}) right now. Submit a temporary classroom request to use this room.", null, null];
         }
 
         if (MarkClassNotHeld::isMarkedToday($schedule)) {
-            return [null, "You marked {$schedule->subject->subject_code} as not held today, so it can't be started.", null];
+            return [null, "You marked {$schedule->subject->subject_code} as not held today, so it can't be started.", null, null];
         }
 
-        return [$schedule, null, null];
+        return [$schedule, null, null, null];
     }
 
     /**
      * The faculty member's approved request for this room that covers the
      * current time slot: made today, against the class now in the room (or
-     * against no class when the room is free), and not yet expired.
+     * against no class when the room is free), and not yet expired. A request
+     * against a class that was not started in time also counts.
      */
     private function approvedRequestFor(Room $room, Faculty $faculty, ?ClassSession $schedule): ?TemporaryClassroomRequest
     {
+        $releasedClass = $room->releasedClassSessionAt(now());
+
         return $faculty->temporaryClassroomRequests()
             ->with([
                 'scheduledClassSession',
@@ -315,7 +328,9 @@ class ClassroomSessionController extends Controller
             ])
             ->where('room_id', $room->id)
             ->where('status', 'approved')
-            ->where('scheduled_class_session_id', $schedule?->id)
+            ->where(fn ($requests) => $requests
+                ->where('scheduled_class_session_id', $schedule?->id)
+                ->when($releasedClass, fn ($requests) => $requests->orWhere('scheduled_class_session_id', $releasedClass->id)))
             ->where('created_at', '>=', now()->startOfDay())
             ->latest()
             ->get()
@@ -323,9 +338,11 @@ class ClassroomSessionController extends Controller
     }
 
     /**
-     * The class scheduled in the room now, or starting within the early-start window.
+     * The class scheduled in the room now, or starting within the early-start
+     * window. A class not started in time no longer holds the room, but its
+     * own faculty member may still start it late.
      */
-    private function scheduledClassFor(Room $room): ?ClassSession
+    private function scheduledClassFor(Room $room, Faculty $faculty): ?ClassSession
     {
         $now = now();
         $currentTime = $now->format('H:i:s');
@@ -336,6 +353,9 @@ class ClassroomSessionController extends Controller
             ->inCurrentTerm()
             ->where('day', $this->dayCode($now->format('D')))
             ->where('status', 'active')
+            ->where(fn ($classes) => $classes
+                ->where('faculty_id', $faculty->id)
+                ->orWhere(fn ($others) => $others->notReleasedOn($now)))
             ->orderBy('start_time')
             ->get()
             ->first(fn (ClassSession $schedule) => $schedule->start_time->format('H:i:s') <= $earliestStart

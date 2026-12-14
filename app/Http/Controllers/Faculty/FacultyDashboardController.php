@@ -41,7 +41,7 @@ class FacultyDashboardController extends Controller
 
         /*
          * Today's session log for each scheduled class, so the schedule
-         * table can show Not Held / Held and offer "Mark Not Held".
+         * table can show Not Held / Not Started / Held and offer "Mark Not Held".
          */
         $todaysSessionStatuses = $facultyRecord === null ? collect() : RoomSession::query()
             ->where('faculty_id', $facultyRecord->id)
@@ -62,9 +62,9 @@ class FacultyDashboardController extends Controller
             return $schedule->start_time->format('H:i:s') > $currentTime;
         });
 
-        // Today's classes that were started (not counting ones marked not held).
+        // Today's classes that were started (not counting ones marked not held or not started).
         $heldTodayCount = $todaysSessionStatuses
-            ->filter(fn ($statuses) => $statuses->contains(fn ($status) => $status !== RoomSession::STATUS_NOT_HELD))
+            ->filter(fn ($statuses) => $statuses->contains(fn ($status) => ! in_array($status, [RoomSession::STATUS_NOT_HELD, RoomSession::STATUS_NOT_STARTED], true)))
             ->count();
 
         $pendingRequestCount = $facultyRecord?->incomingTemporaryClassroomRequests()

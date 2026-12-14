@@ -58,6 +58,17 @@
         </label>
     @endif
 
+    @isset($outcomes)
+        <label>Sessions
+            <select name="outcome">
+                <option value="">All sessions</option>
+                @foreach($outcomes as $value => $label)
+                    <option value="{{ $value }}" {{ $outcome === $value ? 'selected' : '' }}>{{ $label }}</option>
+                @endforeach
+            </select>
+        </label>
+    @endisset
+
     <label>From
         <input type="date" name="from" value="{{ $filters->from->format('Y-m-d') }}">
     </label>

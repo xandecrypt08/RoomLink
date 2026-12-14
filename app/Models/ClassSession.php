@@ -80,6 +80,26 @@ class ClassSession extends Model
     }
 
     /**
+     * Only classes nobody started in time that day, whose rooms were released.
+     */
+    public function scopeReleasedOn(Builder $query, CarbonInterface $date): void
+    {
+        $query->whereHas('roomSessions', fn (Builder $sessions) => $sessions
+            ->where('status', RoomSession::STATUS_NOT_STARTED)
+            ->onDay($date));
+    }
+
+    /**
+     * Leave out classes whose rooms were released that day.
+     */
+    public function scopeNotReleasedOn(Builder $query, CarbonInterface $date): void
+    {
+        $query->whereDoesntHave('roomSessions', fn (Builder $sessions) => $sessions
+            ->where('status', RoomSession::STATUS_NOT_STARTED)
+            ->onDay($date));
+    }
+
+    /**
      * The full day name for display, e.g. "Monday" for "M".
      */
     public function getDayNameAttribute(): string
@@ -128,6 +148,14 @@ class ClassSession extends Model
 
         return $this->start_time->format('H:i:s') <= $time
             && $this->end_time->format('H:i:s') > $time;
+    }
+
+    /**
+     * When the class starts on that date.
+     */
+    public function startsOn(CarbonInterface $date): CarbonInterface
+    {
+        return $date->copy()->setTimeFromTimeString($this->start_time->format('H:i:s'));
     }
 
     public function roomSessions(): HasMany

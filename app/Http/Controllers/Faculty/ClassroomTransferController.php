@@ -138,6 +138,7 @@ class ClassroomTransferController extends Controller
             'classSessions' => fn ($query) => $query
                 ->with('subject')
                 ->inCurrentTerm()
+                ->notReleasedOn(now())
                 ->where('day', $today)
                 ->where('status', 'active'),
         ];

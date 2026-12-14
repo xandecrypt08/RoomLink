@@ -53,7 +53,7 @@
 
     @include('faculty.partials.qr-scanner', [
         'label' => $room ? 'Scan a Different Room' : 'Scan Room QR',
-        'scanUrl' => route('faculty.temporary-requests.create', ['code' => '__CODE__'], false),
+        'scanUrl' => route('faculty.temporary-requests.create', array_filter(['code' => '__CODE__', 'class' => $forClassId]), false),
     ])
 
     {{-- For a QR code that is missing or damaged: the code printed under it. --}}
@@ -61,6 +61,10 @@
         <summary>QR code missing or damaged? Type the code instead</summary>
 
     <form action="{{ route('faculty.temporary-requests.create') }}" method="GET">
+
+        @if($forClassId)
+            <input type="hidden" name="class" value="{{ $forClassId }}">
+        @endif
 
         <div class="form-grid">
 
@@ -145,7 +149,7 @@
             <div class="detail-item">
                 <span>Scheduled Faculty</span>
                 <strong>
-                    {{ $scheduledSession->faculty->full_name ?? 'No class scheduled right now' }}
+                    {{ $scheduledSession->faculty->full_name ?? ($releasedSession ? 'Class not started, so the room is free' : 'No class scheduled right now') }}
                 </strong>
             </div>
 
@@ -190,7 +194,7 @@
                         @if ($scheduledSession)
                             {{ $scheduledSession->faculty->full_name }} will be notified of your request.
                         @else
-                            Your request will be recorded as pending.
+                            The room has no class now, so your request will be approved right away.
                         @endif
                     </p>
                 </div>
@@ -214,7 +218,7 @@
                             @foreach ($mySessionsToday as $session)
                                 <option
                                     value="{{ $session->id }}"
-                                    {{ old('requester_class_session_id') == $session->id ? 'selected' : '' }}
+                                    {{ old('requester_class_session_id', $forClassId) == $session->id ? 'selected' : '' }}
                                 >
                                     {{ $session->start_time->format('g:i A') }}
                                     –

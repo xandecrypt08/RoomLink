@@ -72,7 +72,9 @@
 
         <div class="alert alert-success verify-message">
             Your temporary classroom request for this room was approved
-            @if($approvedRequest->scheduledFaculty)
+            @if($approvedRequest->decision_note)
+                automatically. {{ $approvedRequest->decision_note }}
+            @elseif($approvedRequest->scheduledFaculty)
                 by {{ $approvedRequest->scheduledFaculty->full_name }}.
             @else
                 (no class was scheduled here).
@@ -132,6 +134,10 @@
 
                 <a href="{{ route('faculty.rooms.index') }}" class="btn btn-primary">
                     Find the Room Manually
+                </a>
+            @elseif($lostClass ?? null)
+                <a href="{{ route('faculty.temporary-requests.create', ['class' => $lostClass->id]) }}" class="btn btn-primary">
+                    Request Another Room
                 </a>
             @elseif($manual)
                 {{-- Requests need the room's QR code, which proves you are there. --}}

@@ -21,6 +21,9 @@ class RoomSession extends Model
 
     public const STATUS_NOT_HELD = 'not_held';
 
+    /** Nobody started the class within the grace period. It has no start time. */
+    public const STATUS_NOT_STARTED = 'not_started';
+
     /** Started by scanning the room's QR code. */
     public const STARTED_VIA_QR = 'qr';
 
@@ -42,6 +45,7 @@ class RoomSession extends Model
         'started_via',
         'manual_start_reason',
         'started_at',
+        'missed_start_at',
         'ended_at',
         'reason',
     ];
@@ -50,6 +54,7 @@ class RoomSession extends Model
     {
         return [
             'started_at' => 'datetime',
+            'missed_start_at' => 'datetime',
             'ended_at' => 'datetime',
         ];
     }
@@ -97,14 +102,28 @@ class RoomSession extends Model
     }
 
     /**
-     * Sessions started on that day. A range rather than DATE(started_at), so
-     * the database can use its started_at indexes.
+     * Sessions started on that day, and that day's classes nobody started.
      *
      * @param  Builder<RoomSession>  $query
      */
     public function scopeOnDay(Builder $query, CarbonInterface $day): void
     {
-        $query->whereBetween('started_at', [$day->copy()->startOfDay(), $day->copy()->endOfDay()]);
+        $query->loggedBetween($day->copy()->startOfDay(), $day->copy()->endOfDay());
+    }
+
+    /**
+     * Sessions started in the period, and its classes nobody started. Ranges
+     * rather than DATE(started_at), so the database can use its indexes.
+     *
+     * @param  Builder<RoomSession>  $query
+     */
+    public function scopeLoggedBetween(Builder $query, CarbonInterface $from, CarbonInterface $to): void
+    {
+        $query->where(fn (Builder $sessions) => $sessions
+            ->whereBetween('started_at', [$from, $to])
+            ->orWhere(fn (Builder $missed) => $missed
+                ->where('status', self::STATUS_NOT_STARTED)
+                ->whereBetween('missed_start_at', [$from, $to])));
     }
 
     public function isActive(): bool
@@ -117,9 +136,26 @@ class RoomSession extends Model
      */
     public function durationMinutes(): int
     {
+        if ($this->started_at === null) {
+            return 0;
+        }
+
         $end = $this->ended_at ?? ($this->isActive() ? now() : $this->started_at);
 
         return max(0, (int) $this->started_at->diffInMinutes($end));
+    }
+
+    public function wasNotStarted(): bool
+    {
+        return $this->status === self::STATUS_NOT_STARTED;
+    }
+
+    /**
+     * Whether the class was started only after its room had been released.
+     */
+    public function wasStartedLate(): bool
+    {
+        return $this->missed_start_at !== null && ! $this->wasNotStarted();
     }
 
     public function wasStartedManually(): bool

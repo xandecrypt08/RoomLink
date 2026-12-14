@@ -21,11 +21,13 @@ class ApproveTemporaryClassroomRequest
      * pending request for the same slot is rejected. Every decided request
      * notifies its requester through the model's updated hook.
      *
+     * @param  string|null  $note  Shown to the requester with the approval.
+     *
      * @throws TemporaryRequestDecisionException when the request was already decided or has expired.
      */
-    public function handle(TemporaryClassroomRequest $temporaryRequest): TemporaryClassroomRequest
+    public function handle(TemporaryClassroomRequest $temporaryRequest, ?string $note = null): TemporaryClassroomRequest
     {
-        return DB::transaction(function () use ($temporaryRequest): TemporaryClassroomRequest {
+        return DB::transaction(function () use ($temporaryRequest, $note): TemporaryClassroomRequest {
             $temporaryRequest = TemporaryClassroomRequest::query()
                 ->lockForUpdate()
                 ->findOrFail($temporaryRequest->id);
@@ -40,6 +42,7 @@ class ApproveTemporaryClassroomRequest
 
             $temporaryRequest->update([
                 'status' => 'approved',
+                'decision_note' => $note,
                 'decided_at' => now(),
             ]);
 

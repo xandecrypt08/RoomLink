@@ -100,6 +100,42 @@
     </div>
 
 
+    {{-- CLASSES NOT STARTED --}}
+    <div class="dashboard-panel">
+
+        <div class="panel-header">
+            <div>
+                <span class="panel-eyebrow">TODAY</span>
+                <h2>Classes Not Started</h2>
+            </div>
+            <a href="{{ route('reports.utilization', ['outcome' => 'not_started', 'from' => $updatedAt->format('Y-m-d'), 'to' => $updatedAt->format('Y-m-d')]) }}" class="panel-link">{{ $notStartedToday->count() }} today →</a>
+        </div>
+
+        @forelse($notStartedToday->take(6) as $missed)
+            <div class="live-session-row">
+                <span class="status-dot maintenance"></span>
+                <div>
+                    <strong>{{ $missed->faculty->full_name }}</strong>
+                    <span>
+                        {{ $missed->classSession?->subject?->subject_code ?? 'Deleted class' }}
+                        @if($missed->classSession)
+                            · {{ $missed->classSession->section->section_name }}
+                        @endif
+                        · {{ $missed->room->room_name }}
+                    </span>
+                </div>
+                <small>{{ $missed->missed_start_at->format('g:i A') }}</small>
+            </div>
+        @empty
+            <div class="small-empty-state">
+                <strong>None today</strong>
+                <span>Classes not started within {{ config('roomlink.start_grace_minutes') }} minutes appear here.</span>
+            </div>
+        @endforelse
+
+    </div>
+
+
     {{-- AVAILABLE CLASSROOMS --}}
     <div class="dashboard-panel">
 
