@@ -227,22 +227,34 @@
 
 <div class="form-group" data-student-sections>
 
-    <label for="sections">
+    <span class="form-label" id="sections-label">
         Sections
-    </label>
+    </span>
 
-    <select id="sections" name="sections[]" multiple size="6">
-        @foreach($sections->groupBy(fn ($section) => $section->program?->program_code ?? 'Program not set') as $programCode => $programSections)
-            <optgroup label="{{ $programCode }}">
+    <details class="check-dropdown" data-check-dropdown>
+
+        <summary aria-labelledby="sections-label sections-chosen">
+            <span id="sections-chosen" data-check-dropdown-text>Select sections</span>
+        </summary>
+
+        <div class="check-dropdown-panel" role="group" aria-labelledby="sections-label">
+            @forelse($sections->groupBy(fn ($section) => $section->program?->program_code ?? 'Program not set') as $programCode => $programSections)
+                <strong>{{ $programCode }}</strong>
                 @foreach($programSections as $section)
-                    <option value="{{ $section->id }}" @selected(in_array((string) $section->id, $chosenSections, true))>{{ $section->section_name }}</option>
+                    <label>
+                        <input type="checkbox" name="sections[]" value="{{ $section->id }}" @checked(in_array((string) $section->id, $chosenSections, true))>
+                        <span>{{ $section->section_name }}</span>
+                    </label>
                 @endforeach
-            </optgroup>
-        @endforeach
-    </select>
+            @empty
+                <p>No sections yet. Add them in Curriculum first.</p>
+            @endforelse
+        </div>
+
+    </details>
 
     <span class="form-help">
-        The student's classes. Hold Ctrl (Cmd on a Mac) to choose more than one, for an irregular student.
+        The student's classes. Tick more than one for an irregular student.
         The Faculty Locator shows them only the faculty teaching these sections.
     </span>
 
@@ -386,6 +398,33 @@
             document.getElementById('program_id').value = isNew ? '' : (Array.prototype.find.call(document.getElementById('program_id').options, function (item) { return item.defaultSelected; }) || { value: '' }).value;
             sync();
         }
+
+        // The Sections dropdown shows what is ticked, and closes on a click
+        // outside it or Escape.
+        var dropdown = document.querySelector('[data-check-dropdown]');
+        var dropdownText = dropdown.querySelector('[data-check-dropdown-text]');
+
+        function showChosen() {
+            var names = Array.prototype.map.call(dropdown.querySelectorAll('input:checked'), function (box) {
+                return box.parentNode.textContent.trim();
+            });
+
+            dropdownText.textContent = names.length ? names.join(', ') : 'Select sections';
+        }
+
+        dropdown.addEventListener('change', showChosen);
+        document.addEventListener('click', function (event) {
+            if (!dropdown.contains(event.target)) {
+                dropdown.open = false;
+            }
+        });
+        dropdown.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && dropdown.open) {
+                dropdown.open = false;
+                dropdown.querySelector('summary').focus();
+            }
+        });
+        showChosen();
 
         role.addEventListener('change', startAgain);
         record.addEventListener('change', sync);

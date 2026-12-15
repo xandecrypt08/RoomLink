@@ -57,6 +57,10 @@ class StudentSectionsTest extends TestCase
             ->get(route('users.index', ['role' => 'student']))
             ->assertSee('Sections: AI31, AI32');
 
+        $form = $this->actingAs($this->admin)->get(route('users.edit', $student))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/name="sections\[\]" value="'.$this->ai31->id.'"\s+checked/', $form);
+        $this->assertDoesNotMatchRegularExpression('/name="sections\[\]" value="'.$this->coeSection->id.'"\s+checked/', $form);
+
         // Editing replaces the sections; another role is in none.
         $this->actingAs($this->admin)
             ->put(route('users.update', $student), $this->student(['sections' => [$this->ai32->id]]))
